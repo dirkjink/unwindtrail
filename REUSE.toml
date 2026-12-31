@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+# Copyright and license of the files that carry no header of their own
+# (rule LIC-1, docs/guide/licensing.md); read by "reuse lint".
+version = 1
+
+# Documentation (its code examples may show license lines of their own),
+# JSON (no comments), and data whose bytes matter: the fuzz corpora.
+[[annotations]]
+path = [
+    "**.md",
+    "**.json",
+    "**/fuzz/corpus/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 unwindtrail contributors"
+SPDX-License-Identifier = "MIT"
+
+# Unchanged files of stacktrail (libunwindtrail/tests/stacktrail/upstream/)
+# and the patch for it. SHA256SUMS records their bytes, so they get no
+# header of ours.
+[[annotations]]
+path = [
+    "docs/stacktrail-discovery.patch",
+    "libunwindtrail/tests/stacktrail/upstream/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 dirkjink"
+SPDX-License-Identifier = "BSD-3-Clause"

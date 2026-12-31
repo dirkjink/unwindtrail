@@ -1,0 +1,46 @@
+# 0001: Adopt cmake-canonical
+
+Status: accepted, 2026-12-31
+
+## Context
+
+unwindtrail had a build system, directories and checks of its own. The
+template [cmake-canonical](https://github.com/dirkjink/cmake-canonical) is a
+CMake workspace of packages after P1204R0, whose
+[specification](https://dirkjink.github.io/cmake-canonical/spec/) states the
+rules, each with an ID.
+
+## Decision
+
+- The project follows the template at commit `476f844`, names and formatting
+  included. It is one library package, `libunwindtrail`.
+- The names of the functions, types and enumerators stay. The package, the
+  headers, the macros and the options are renamed, without compatibility
+  headers at the old paths: the repository has no tag and no release. The version is 0.4.0.
+- The change came in separate commits: files moved without a change of their
+  content, the build system, formatting (listed in `.git-blame-ignore-revs`),
+  conventions. So `git log --follow` and `git blame` still lead to the
+  original commits, as long as the branch is merged and not squashed.
+
+## Where the project differs from the template
+
+| Rule | Difference | Reason |
+| --- | --- | --- |
+| CMK-6 | C23 is `PRIVATE`, not `PUBLIC`. With MSVC, `/std:clatest` is set as an option | The public headers need only C99 or C++, so a program chooses its standard itself. Older versions of CMake know no C23 for MSVC. |
+| CODE-33 | Code that MSVC compiles uses `NULL`, `<stdbool.h>` and `_Static_assert` | MSVC 19.44 does not implement all of C23. |
+| CMK-7, LAY-2 | The package has a second target, `unwindtrail::itanium` | It is one header with macros for the library, of no use without it. |
+| CODE-9 | `libunwindtrail/compat/` is an include directory of its own for users of `unwindtrail::itanium` | Programs include `<unwind.h>` without a prefix; that is the purpose of the header. |
+| CODE-39 | The macros in `itanium.h` have the names of `<unwind.h>` (`_Unwind_GetIP`), and the enumerators the prefix `UNWINDTRAIL_` | Programs written for `<unwind.h>` must compile unchanged. |
+| PLAT-2 | `LIBUNWINDTRAIL_PLATFORM` accepts only the directory of the target | Each directory calls the unwinder of its system and cannot be built elsewhere. A backend that only pretends to work would hide that. |
+| PLAT-4 | `platform_config.h` is in `details/`, not in `private/` | The public header `itanium.h` needs it. |
+| TEST-1 | `libunwindtrail.stacktrail_contract.test` has four targets from one source | It is compiled with four sets of macros, and the names of targets must differ. |
+| DEP-12 | Five files of stacktrail are copied into `libunwindtrail/tests/stacktrail/upstream/`, unchanged and with their license | The test needs exactly these files at one commit, and builds two of them outside their project. |
+| QA-4 | clang-tidy does not see the code for Windows, nor the files of stacktrail | The preset `tidy` runs on Linux and checks what is compiled there. Names and suppressions in the Windows code depend on reviews. |
+| QA-3 | Two more checks of clang-tidy are off, with the reasons in `libunwindtrail/.clang-tidy` | One does not fit a library that handles addresses as numbers, the other needs all of C23. |
+| TOOL-2 | CI also builds on macOS and Windows (part of "Build"), and on FreeBSD and OpenBSD (a workflow of its own) | The library exists for these platforms. |
+| PRE-1, PRE-4 | macOS, Windows and the BSDs are built without presets | The presets need vcpkg and have the warning flags of GCC and Clang. The package has no dependencies. |
+| REL-7 | [actions/attest](https://github.com/actions/attest) signs the provenance, not the SLSA generator | The generator was archived in December 2026. The attestation gives SLSA build level 2; level 3 would need the build in a reusable workflow of its own. |
+| Making a release | A pushed tag starts the release workflow, which prepares a draft with all assets. In the template, publishing the release starts it | A release is never public without its assets. |
+
+The rules themselves are not repeated here: `docs/spec/` and `docs/guide/` in
+comments and documents mean the pages of the template.

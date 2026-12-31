@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+# Public dependencies of libunwindtrail go here, e.g. find_dependency(fmt 10).
+
+include("${CMAKE_CURRENT_LIST_DIR}/libunwindtrail-targets.cmake")
+check_required_components(libunwindtrail)

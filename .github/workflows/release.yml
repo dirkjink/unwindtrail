@@ -1,0 +1,230 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+# Prepares a GitHub release as a draft when a tag vX.Y.Z is pushed: the source
+# archive and the SBOM, built from the tag, plus SLSA build provenance signed
+# via Sigstore. A maintainer publishes the draft. So a release is never public
+# without its assets, and this also works if the repository has immutable
+# releases, where nothing can be attached to a published one. The provenance
+# (*.intoto.jsonl) lets consumers verify that an asset was built by this workflow from this tag
+# (SECURITY.md), and is what the OpenSSF Scorecard Signed-Releases check looks
+# for.
+#
+# For a C++ workspace the source archive is the published artifact - a vcpkg
+# port or a package build downloads it. It is reproducible: the same tag
+# gives the same bytes with the command in docs/guide/releasing.md, so the
+# provenance verifies every copy, not only this one.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # Retry: choose the tag, not a branch, as the ref to run from. The provenance
+  # names that ref. Replaces the assets of the draft; since they are
+  # reproducible, the checksums stay the same.
+  workflow_dispatch:
+
+# Two runs for a tag must not create two drafts.
+concurrency:
+  group: release-${{ github.ref }}
+
+permissions:
+  contents: read
+
+# bash with -e and -o pipefail for every run step (GitHub's default shell
+# leaves pipefail off): a failing command in a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build release assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CC: gcc-13
+      CXX: g++-13
+    # Read only: this job runs third-party code (vcpkg's port builds), so it
+    # gets no token that could change the release. The job "Upload" does.
+    outputs:
+      hashes: ${{ steps.hash.outputs.hashes }}
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Resolve tag and version
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::tag $TAG is not of the form vMAJOR.MINOR.PATCH[-PRERELEASE]"; exit 1 ;;
+          esac
+          version="${TAG#v}"
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "base=${version%%-*}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+          persist-credentials: false
+
+      # The tag names the version; the workspace's project() call in the
+      # top-level CMakeLists.txt and vcpkg.json must state the same (a
+      # pre-release tag v1.2.0-rc.1 releases 1.2.0).
+      - name: Check the version in the sources
+        env:
+          BASE: ${{ steps.meta.outputs.base }}
+        run: |
+          cmake_version=$(sed -n 's/^project([A-Za-z0-9_-]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          vcpkg_version=$(jq -r '."version-semver"' vcpkg.json)
+          echo "tag: $BASE, CMakeLists.txt: $cmake_version, vcpkg.json: $vcpkg_version"
+          test "$cmake_version" = "$BASE" && test "$vcpkg_version" = "$BASE"
+
+      # The creation time of the SBOM (vcpkg-sbom.py): the tagged commit's.
+      # The source archive takes its file times from git itself.
+      - name: Set SOURCE_DATE_EPOCH
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      # Built twice and compared: the archive must be reproducible, or the
+      # provenance would vouch for bytes nobody else can rebuild. The script
+      # adds the contents of the submodules, which git archive leaves out
+      # (docs/guide/submodules.md, "Source archives"); without submodules its bytes
+      # equal git archive's.
+      - name: Build the source archive
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p dist
+          for out in dist/unwindtrail-"$VERSION".tar.gz "$RUNNER_TEMP"/check.tar.gz; do
+            .github/scripts/source-archive.sh "unwindtrail-$VERSION" "$out"
+          done
+          cmp dist/unwindtrail-"$VERSION".tar.gz "$RUNNER_TEMP"/check.tar.gz
+
+      # Same compiler and cache as the build job "Linux (gcc-13)"; a tag can
+      # restore the caches of the default branch.
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          cache-key: gcc-13
+
+      # The SBOM of what ships, as in the dependency scan of build.yml: the
+      # manifest without test-only features.
+      - name: Build the SBOM
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          "$VCPKG_ROOT/vcpkg" install --triplet x64-linux --x-install-root=build/sbom/vcpkg_installed
+          python3 .github/scripts/vcpkg-sbom.py build/sbom/vcpkg_installed/x64-linux dist/unwindtrail-"$VERSION".spdx.json
+
+      # vcpkg's new packages for later runs, also when the step failed
+      - name: Keep the vcpkg packages
+        if: always() && env.VCPKG_ROOT != ''
+        uses: ./.github/actions/save-vcpkg
+
+      - name: Keep the assets for the upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+      # The provenance subjects: sha256 of exactly the uploaded assets,
+      # base64-encoded as the SLSA generator expects.
+      - name: Compute subject digests for provenance
+        id: hash
+        run: |
+          cd dist
+          sha256sum -- *
+          echo "hashes=$(sha256sum -- * | base64 -w0)" >> "$GITHUB_OUTPUT"
+
+  # Signs for the assets by their digests. Like the upload, it runs no
+  # third-party code besides GitHub's actions.
+  provenance:
+    name: Provenance
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # keyless Sigstore signing of the provenance
+      attestations: write # store the provenance in the repository, too
+    steps:
+      - name: Write the digests to a file
+        env:
+          HASHES: ${{ needs.build.outputs.hashes }}
+        run: base64 -d <<<"$HASHES" > checksums.txt
+
+      - name: Sign the provenance
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: checksums.txt
+
+      - name: Name the provenance after the release
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          mkdir provenance
+          cp "$BUNDLE" provenance/unwindtrail-"$VERSION".intoto.jsonl
+
+      - name: Keep the provenance for the upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-provenance
+          path: provenance/
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job with write access to the release, and it runs nothing but
+  # the upload. The digests are checked again before: the bytes uploaded are
+  # the bytes the provenance names.
+  upload:
+    name: Upload
+    needs: [build, provenance]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the draft and upload the assets to it
+    steps:
+      - name: Get the assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: dist
+
+      - name: Get the provenance
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-provenance
+          path: provenance
+
+      - name: Upload the assets to a draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          HASHES: ${{ needs.build.outputs.hashes }}
+        run: |
+          (cd dist && base64 -d <<<"$HASHES" | sha256sum --check --strict)
+          draft=$(gh release list --limit 1000 --json tagName,isDraft \
+            --jq ".[] | select(.tagName == \"$TAG\") | .isDraft")
+          case "$draft" in
+            true) ;;
+            "")
+              options=(--draft --verify-tag --title "$TAG" --generate-notes)
+              case "$TAG" in *-*) options+=(--prerelease) ;; esac
+              gh release create "$TAG" "${options[@]}"
+              ;;
+            *) echo "::error::the release $TAG is published already; its assets are not replaced"; exit 1 ;;
+          esac
+          gh release upload "$TAG" dist/* provenance/* --clobber
+          echo "The draft of $TAG is ready: check and publish it." >> "$GITHUB_STEP_SUMMARY"

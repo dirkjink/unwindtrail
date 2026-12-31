@@ -1,208 +1,143 @@
 # unwindtrail
 
-**Portable read-only stack unwinding for C and C++ consumers.**
+<!-- The build badge shows the required check "Build" on main, not the
+     workflow: that also fails for a job on which "Build" does not depend,
+     such as the dependency scan, or a macOS job that gets no runner in a
+     project that has one and lets "Build" only warn about it (build.yml). -->
+[![Build](https://img.shields.io/github/check-runs/dirkjink/unwindtrail/main?nameFilter=Build&label=Build)](https://github.com/dirkjink/unwindtrail/actions/workflows/build.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/dirkjink/unwindtrail/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dirkjink/unwindtrail/actions/workflows/codeql.yml)
+[![Docs](https://github.com/dirkjink/unwindtrail/actions/workflows/docs.yml/badge.svg?branch=main)](https://dirkjink.github.io/unwindtrail/)
+[![Coverage](https://dirkjink.github.io/unwindtrail/coverage/badge.svg)](https://dirkjink.github.io/unwindtrail/coverage/)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/dirkjink/unwindtrail/badge)](https://scorecard.dev/viewer/?uri=github.com/dirkjink/unwindtrail)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![C](https://img.shields.io/badge/C-23-00599C?logo=c&logoColor=white)](https://en.cppreference.com/w/c/23)
 
-unwindtrail 0.3.0 (formerly winunwind) is a standalone MIT-licensed C23
-project, with CMake, for collecting the current thread's stack frames.
-It exposes a uniform prefixed API and an opt-in source-compatible subset
-of the Itanium/GCC/LLVM unwind interface, including the three operations
-used by Stacktrail. It is not a full C++ exception-handling runtime and
-does not replace the platform's compiler runtime.
+Backtraces of the current thread for C and C++, with the unwinder that the
+platform already has: that of the compiler on Linux, macOS, FreeBSD and
+OpenBSD, and that of Windows with MSVC. The library `libunwindtrail` has the
+same functions everywhere. With the CMake target `unwindtrail::itanium`,
+programs written for `<unwind.h>` compile unchanged, as long as they only
+read the stack.
 
-## Platforms and backends
+It does not throw or catch exceptions, does not replace the runtime of the
+compiler, and does not look up names or lines.
 
-| System | Initial architecture scope | Compiler / backend |
-|---|---|---|
-| Windows | x86-64 (native x64) | MSVC 19.44+ (VS 2022 17.14+); Windows virtual unwind APIs |
-| Linux | x86-64, AArch64 | GCC or Clang; native compiler unwind runtime |
-| macOS | x86-64, arm64 | AppleClang or Clang; native system unwind runtime |
-| FreeBSD | x86-64, AArch64 | GCC or Clang; native compiler unwind runtime |
-| OpenBSD | x86-64, AArch64 | GCC or Clang; native compiler unwind runtime |
+| System | Processor | Compiler | Unwinder |
+| --- | --- | --- | --- |
+| Linux | x86-64, arm64 | GCC, Clang | of the compiler |
+| macOS | x86-64, arm64 | AppleClang, Clang | of the system |
+| FreeBSD, OpenBSD | x86-64, arm64 | GCC, Clang | of the compiler |
+| Windows | x64 | MSVC 19.44 (Visual Studio 2022 17.14) or newer | `RtlVirtualUnwind2`, else `RtlVirtualUnwind` |
 
-The Unix backend is shared by the four systems. It uses the actual
-compiler-provided `<unwind.h>` and the selected native runtime, so it
-does not parse DWARF, compact unwind or other object metadata itself.
-Configuration verifies both declarations and executable linking.
-The Windows backend retains its native PE/SEH implementation.
+What was tested, and where: [docs/validation.md](docs/validation.md).
 
-**Validation status:** Linux x86-64/GCC has been built and tested locally,
-including Debug/Release and both linkages. Windows, macOS and BSD native
-CI workflows are provided, but their results have not been obtained in
-this delivery. AArch64 is implemented in the Unix backend but not locally
-validated. See [VALIDATION.md](docs/VALIDATION.md).
-
-### Build on Linux, macOS, FreeBSD or OpenBSD
-
-Requires CMake 3.25+, a GCC/Clang-family compiler that supports CMake's
-C23 dialect, native unwind headers/runtime, and Ninja for the presets.
-For all Stacktrail-specific tests use CMake 3.28+. Install these
-prerequisites using the platform's normal package manager if necessary.
-
-```sh
-cmake --preset unix-debug
-cmake --build --preset unix-debug
-ctest --preset unix-debug
-```
-
-The other presets are `unix-release`, `unix-shared-debug`, and
-`unix-shared-release`. Or use your own generator:
-
-```sh
-cmake -S . -B out/custom -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
-cmake --build out/custom
-ctest --test-dir out/custom --output-on-failure
-cmake --install out/custom --prefix "$PWD/install"
-```
-
-The example is at `out/custom/bin/unwindtrail_example` for single-config
-generators. To run the regression suite, install, link an external
-consumer and configure the real Stacktrail discovery probe in one command:
-
-```sh
-sh scripts/test-unix.sh Release ON
-```
-
-Native runtime selection first tries the compiler driver's default, then
-`gcc_s`, `unwind`, `c++abi`, and `c++abi;pthread` until the two required
-functions link. The actual configured link line is displayed; it is not
-a guarantee of a particular runtime vendor. The application must use a
-compatible unwind runtime throughout the process; do not arbitrarily mix
-competing unwind implementations. To override selection, set
-`UNWINDTRAIL_UNIX_LIBRARIES=DEFAULT` or an explicit list of libraries.
-
-The build probes optional queries individually. It additionally runs
-a small function-boundary test to determine whether the provider's
-`_Unwind_FindEnclosingFunction` takes an exact PC or a return PC.
-Cross builds without an emulator disable this optional operation by
-default. Set `UNWINDTRAIL_FIND_PC_MODE=EXACT` or `RETURN_ADDRESS` only if the
-target runtime's behavior is known; `DISABLED` always disables it.
-`UNWINDTRAIL_REQUIRE_IP_INFO=ON` rejects a Unix runtime without IPInfo support.
-`UNWINDTRAIL_UNIX_DISABLE_OPTIONAL=ON` exercises the minimal-provider fallback
-even on systems that implement all optional queries.
-
-### Build with Visual Studio 2022 17.14
-
-Install Desktop development with C++, v143 x64 toolset **14.44** (compiler
-19.44), a Windows SDK with x64 unwind declarations, and CMake 3.25+.
-MSVC 17.14 does not implement every ISO C23 feature: the build explicitly
-uses and checks `/std:clatest`, with isolated native extensions; Unix
-targets require the C23 dialect without GNU language-mode extensions.
-
-```powershell
-cmake --preset msvc-static
-cmake --build --preset msvc-static-debug
-ctest --preset msvc-static-debug
-cmake --build --preset msvc-static-release
-ctest --preset msvc-static-release
-```
-
-For a DLL: configure `msvc-shared`, then build/test
-`msvc-shared-debug` or `msvc-shared-release`. The presets pin toolset 14.44.
-Install with:
-
-```powershell
-cmake --install out/msvc-static --config Release --prefix "$pwd/install"
-```
-
-### CMake integration
+## Use
 
 ```cmake
-find_package(unwindtrail 0.3 CONFIG REQUIRED)
-target_link_libraries(my_target PRIVATE unwindtrail::unwindtrail)
+find_package(libunwindtrail 0.4 CONFIG REQUIRED)
+target_link_libraries(app PRIVATE unwindtrail::unwindtrail)   # <libunwindtrail/libunwindtrail.h>
+target_link_libraries(app PRIVATE unwindtrail::itanium)       # or: <unwind.h>
 ```
 
-Point `CMAKE_PREFIX_PATH` at the installation prefix.
-Use `#include <unwindtrail/unwind.h>` for the preferred public API.
-An optional source-compatibility target exposes the read-only aliases:
+```c
+#include <libunwindtrail/libunwindtrail.h>
+#include <stdio.h>
 
-```cmake
-target_link_libraries(my_target PRIVATE unwindtrail::itanium)
+static unwindtrail_reason_code print(unwindtrail_context *frame, void *data) {
+  (void)data;
+  printf("%p\n", (void *)unwindtrail_get_ip(frame));
+  return UNWINDTRAIL_NO_REASON;  // anything else stops the walk
+}
+
+int main(void) { return unwindtrail_backtrace(print, NULL) != UNWINDTRAIL_END_OF_STACK; }
 ```
 
-Only that target adds the isolated compatibility `<unwind.h>` include
-directory. Existing object files must be rebuilt with the shim. Do not mix
-it with the native `unwind.h` in the same translation unit, or use it for
-actual exception handling. No external reserved `_Unwind_*` symbols are
-defined by unwindtrail. Deploy a shared library using the normal loader
-rules of the platform.
+The same with `<unwind.h>`: [tests/example/driver.c](libunwindtrail/tests/example/driver.c).
+A frame is valid only during the callback. The address is the return address;
+to look up the function or line, use the address minus 1, unless
+`unwindtrail_get_ip_info()` reports 1.
 
-## API and availability
+| Function | `<unwind.h>` | Windows | Unix |
+| --- | --- | --- | --- |
+| `unwindtrail_backtrace` | `_Unwind_Backtrace` | yes | yes |
+| `unwindtrail_backtrace_gcc` | `_Unwind_Backtrace` as GCC on Windows | yes | yes |
+| `unwindtrail_get_ip` | `_Unwind_GetIP` | yes | yes |
+| `unwindtrail_get_ip_info` | `_Unwind_GetIPInfo` | flag only with `RtlVirtualUnwind2` | flag if the unwinder has it |
+| `unwindtrail_get_cfa` | `_Unwind_GetCFA` | stack pointer | if the unwinder has it |
+| `unwindtrail_get_gr`, `unwindtrail_try_get_gr` | `_Unwind_GetGR` | registers that can be recovered | only RIP, on x86-64 |
+| `unwindtrail_get_region_start` | `_Unwind_GetRegionStart` | yes | if the unwinder has it |
+| `unwindtrail_get_language_specific_data` | `_Unwind_GetLanguageSpecificData` | data of the handler, no LSDA | LSDA, if the unwinder has it |
+| `unwindtrail_find_enclosing_function` | `_Unwind_FindEnclosingFunction` | yes | if the unwinder has it |
+| `unwindtrail_get_text_rel_base` | `_Unwind_GetTextRelBase` (GCC mode) | base of the module | no |
+| `unwindtrail_get_capabilities` | | yes | yes |
 
-| Prefixed function | Source alias | Windows | Unix |
-|---|---|---|---|
-| `unwindtrail_backtrace` | `_Unwind_Backtrace` | Native | Native |
-| `unwindtrail_backtrace_gcc` | `_Unwind_Backtrace` (GCC mode) | Alternative stop policy | Alternative stop policy |
-| `unwindtrail_get_ip` | `_Unwind_GetIP` | Raw IP | Raw IP |
-| `unwindtrail_get_ip_info` | `_Unwind_GetIPInfo` | Modern API flag, otherwise 0 | Native when available, otherwise flag 0 |
-| `unwindtrail_get_cfa` | `_Unwind_GetCFA` | Virtual cursor SP | Native CFA when available |
-| `unwindtrail_get_gr` | `_Unwind_GetGR` | Recoverable x64 nonvolatile GRs, SP/IP | RIP on x86-64 only |
-| `unwindtrail_try_get_gr` | — | Distinguishes unavailable values | Same |
-| `unwindtrail_get_region_start` | `_Unwind_GetRegionStart` | Runtime-function region | Native when available |
-| `unwindtrail_get_language_specific_data` | `_Unwind_GetLanguageSpecificData` | Opaque handler data, NOT DWARF LSDA | Native LSDA when available |
-| `unwindtrail_find_enclosing_function` | `_Unwind_FindEnclosingFunction` | Exact PC in a metadata range | Calibrated native exact-PC lookup when available |
-| `unwindtrail_get_text_rel_base` | GCC SEH alias on Windows | Image base | Unavailable (0) |
-| `unwindtrail_get_capabilities` | — | Backend capability bitmask | Backend capability bitmask |
+What is not available gives 0 or null, and `unwindtrail_get_capabilities()`
+tells which queries the unwinder answers. All details:
+[API reference](https://dirkjink.github.io/unwindtrail/api/libunwindtrail/).
 
-Missing optional metadata returns 0 (NULL for enclosing-function lookup),
-and a clear capability bit indicates the query is unavailable. A set bit
-does not imply data for every individual frame. On Unix deliberately do
-not query arbitrary historical registers from the native unwind context:
-some implementations can abort on unsupported registers. CFA is not
-necessarily the architectural SP. Text/data-relative-base aliases are
-only offered in the Windows GCC SEH shim; the data base returns zero.
+## Build
 
-The first callback describes the caller of the public backtrace entry.
-Contexts are opaque and borrowed only for the duration of a callback.
-The raw PC is retained. For symbol attribution use `ip - 1` for a normal
-return address, or the exact IP if the before-instruction flag is 1.
-Zero-IP terminal markers and return IP=1 are never delivered as callbacks.
-A native provider lacking IPInfo cannot distinguish interrupted PCs.
+With the presets (Linux, needs [vcpkg](https://dirkjink.github.io/cmake-canonical/guide/vcpkg/) and Ninja):
 
-By default, nonzero callback results propagate unchanged. Define
-`UNWINDTRAIL_COMPAT_GCC_SEH` before using the shim for the GCC SEH
-callback-stop convention (fatal phase-1 result) and pointer-style LSDA.
-A natural end yields `UNWINDTRAIL_END_OF_STACK`; invalid/null input,
-unwinding failure or the 4,096-frame ceiling yields
-`UNWINDTRAIL_FATAL_PHASE1_ERROR`. A partial trace may still be useful.
+```sh
+export VCPKG_ROOT=~/vcpkg
+cmake --workflow --preset ci                         # static, Release, -Werror, all tests
+cmake --preset tidy && cmake --build --preset tidy   # clang-tidy, findings are errors
+```
 
-## Stacktrail integration
+Without vcpkg, on every system:
 
-Stacktrail's pinned master revision `b079a266a0a901ea0219b25bc4b904f0753d475c`
-(2026-12-28) calls only Backtrace, GetIP and optionally GetIPInfo.
-The real, unchanged upstream simple/full entry point sources are tested
-against both deterministic fixtures and the native backend.
-The optional [discovery patch](integration/stacktrail/stacktrail-unwindtrail-discovery.patch)
-adds `-DLIBSTACKTRAIL_USE_UNWINDTRAIL=ON` using an installed package.
-It leaves the native compiler-runtime path unchanged by default.
+```sh
+cmake -S . -B build/platform -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+cmake --build build/platform
+ctest --test-dir build/platform --output-on-failure
+cmake --install build/platform --prefix <prefix>
+```
 
-This does **not** make all of Stacktrail MSVC-compatible. Its current
-platform header rejects MSVC, atomic builtins need adaptation, and PDB
-symbolization is a separate problem. See the [integration audit](docs/STACKTRAIL-INTEGRATION.md).
-The supplied tests isolate the unwind-consuming sources, not the entire
-Stacktrail package.
+`.github/scripts/test-platform.sh` runs every combination on a Unix system.
+With Visual Studio, choose the toolset and the configuration:
 
-## Limitations and licensing
+```powershell
+cmake -S . -B build/platform -G "Visual Studio 17 2022" -A x64 -T "v143,version=14.44"
+cmake --build build/platform --config Release
+ctest --test-dir build/platform -C Release --output-on-failure
+```
 
-- Read-only local current-thread stack traces; no exception propagation,
-  exception objects, personality routines, real unwind/stack mutation,
-  remote or supplied-context unwinding, symbolization, or FDE registration.
-- Optimized, inlined or tail-called frames may not exist physically;
-  metadata quality and stack integrity limit completeness.
-- No async-signal, crash-handler, loader-lock or out-of-memory safety
-  promise. No protection against arbitrary corrupted metadata. Modules
-  and unwind registrations must remain valid during capture.
-- Windows x64 only: modern `RtlVirtualUnwind2` is used when available,
-  otherwise legacy `RtlVirtualUnwind`. Leaf fallback and legacy machine
-  frame detection are best effort; runtime function fragments can differ
-  from source functions. See [design](docs/DESIGN.md).
-- There is no 32-bit, Windows ARM64/ARM64EC or arbitrary other
-  architecture support. Unix AArch64 uses the native provider's IP/CFA
-  and metadata, not x64 register IDs.
+Options for Unix systems:
 
-Production code: [MIT](LICENSE). Pinned Stacktrail fixtures and adapted
-CMake probes retain BSD-3-Clause (see
-`tests/stacktrail/upstream/LICENSE`); they are not linked into the installed
-production library. Native system runtimes retain their own licenses.
+| Option | Meaning |
+| --- | --- |
+| `LIBUNWINDTRAIL_UNIX_LIBRARIES` | libraries of the unwinder: `AUTO` tries the default of the compiler, `gcc_s`, `unwind` and `c++abi`; `DEFAULT` only the first; or a list |
+| `LIBUNWINDTRAIL_REQUIRE_IP_INFO` | stop if the unwinder has no `_Unwind_GetIPInfo()` |
+| `LIBUNWINDTRAIL_FIND_PC_MODE` | how the unwinder looks up a function: `AUTO` finds out by running a test, `EXACT`, `RETURN_ADDRESS`, `DISABLED`. A cross build cannot run the test and switches the query off, unless the mode is set |
+| `LIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL` | use none of the optional queries, to test the fallback |
 
-See also [ABI audit](docs/ABI-AUDIT.md), [changelog](CHANGELOG.md), and
-[validation](docs/VALIDATION.md).
+A process should use one unwinder only; do not link a second one.
+
+## Limits
+
+- Only the current thread, and only reading.
+- Inlined functions and tail calls have no frame of their own. A walk ends
+  early at code without unwind data.
+- Not safe in signal handlers, in a crash handler, under the loader lock or
+  without memory. A damaged stack can still crash the unwinder.
+- No 32-bit processors, no Windows on ARM.
+
+## Documentation
+
+- [Design](docs/design.md): how both backends work
+- [Use by stacktrail](docs/stacktrail.md), with the [patch](docs/stacktrail-discovery.patch)
+- [ABI audit](docs/abi-audit.md), [validation](docs/validation.md), [changelog](CHANGELOG.md)
+- [Decision 0001](docs/decisions/0001-adopt-cmake-canonical.md): the project
+  follows the template [cmake-canonical](https://github.com/dirkjink/cmake-canonical),
+  and where it differs
+
+The rules are in the [specification](https://dirkjink.github.io/cmake-canonical/spec/) of the template,
+the most important ones in [CONVENTION.md](CONVENTION.md). How to contribute:
+[CONTRIBUTING.md](CONTRIBUTING.md). The docs site, with the test evidence, the
+coverage report and the API reference, is published at
+<https://dirkjink.github.io/unwindtrail/>.
+
+License: [MIT](LICENSE). The files of stacktrail that the tests use, and the
+patch for it, are under the [BSD-3-Clause](LICENSES/BSD-3-Clause.txt)
+license; they are not part of the library.

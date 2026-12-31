@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: BSD-3-Clause
+
+# The files below this directory stay as they are in stacktrail (SHA256SUMS).
+DisableFormat: true
+SortIncludes: Never

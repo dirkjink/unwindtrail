@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+/// \mainpage libunwindtrail API reference
+///
+/// libunwindtrail walks the stack of the current thread with the unwinder of
+/// the platform: that of the compiler on Linux, macOS, FreeBSD and OpenBSD,
+/// and that of Windows. It only reads; it is no runtime for exceptions.
+///
+/// Include the headers with the package prefix, as listed on each file's
+/// page: `#include <libunwindtrail/libunwindtrail.h>`. In CMake:
+///
+/// \code{.cmake}
+/// find_package(libunwindtrail 0.4 CONFIG REQUIRED)
+/// target_link_libraries(app PRIVATE unwindtrail::unwindtrail)
+/// \endcode
+///
+/// The layout, the conventions and the test evidence are on the
+/// <a href="../../">documentation site</a>.

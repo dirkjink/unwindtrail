@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#cmakedefine01 LIBUNWINDTRAIL_HAVE_IP_INFO
+#cmakedefine01 LIBUNWINDTRAIL_HAVE_CFA
+#cmakedefine01 LIBUNWINDTRAIL_HAVE_REGION_START
+#cmakedefine01 LIBUNWINDTRAIL_HAVE_LSDA
+#cmakedefine01 LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING
+#define LIBUNWINDTRAIL_FIND_PC_BIAS @LIBUNWINDTRAIL_FIND_PC_BIAS@

@@ -1,0 +1,18 @@
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#include <libunwindtrail/details/platform_config.h>
+
+/* Isolated test of the unmodified upstream translation units, not an
+ * MSVC port of Stacktrail. These two files use just one GNU attribute,
+ * ((noinline)); preserve its meaning on MSVC. No general attribute shim. */
+#if LIBUNWINDTRAIL_IS(COMPILER_MSVC)
+#  define __attribute__(args) __declspec args
+#endif
+
+#if defined(TEST_GETIPINFO)
+#  define HAVE_GETIPINFO 1
+#endif

@@ -1,0 +1,41 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+# Builds and tests the workspace natively on a Unix system without vcpkg and
+# presets, for the platforms on which the presets are not used (macOS,
+# FreeBSD, OpenBSD): Debug and Release, static and shared, each with the
+# functional tests against the installation, and once without the optional
+# queries of the unwinder. POSIX sh: the BSDs have no bash.
+#
+# Usage: .github/scripts/test-platform.sh
+
+set -eu
+
+root=build/platform
+flags='-Wall -Wextra -Wpedantic -Wconversion -Wdate-time -Wvla'
+
+run() {
+  tree=$1
+  shift
+  echo "== $tree: $*"
+  cmake -S . -B "$tree" -G Ninja -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
+    "-DCMAKE_C_FLAGS=$flags" "-DCMAKE_CXX_FLAGS=$flags" "$@"
+  cmake --build "$tree"
+  ctest --test-dir "$tree" --output-on-failure --no-tests=error -j4
+}
+
+for config in Debug Release; do
+  for shared in OFF ON; do
+    tree=$root/$config-$shared
+    run "$tree" "-DCMAKE_BUILD_TYPE=$config" "-DBUILD_SHARED_LIBS=$shared"
+    cmake --install "$tree" --prefix "$tree-install"
+    cmake -S libunwindtrail/tests -B "$tree-tests" -G Ninja \
+      "-DCMAKE_BUILD_TYPE=$config" "-DCMAKE_PREFIX_PATH=$PWD/$tree-install"
+    cmake --build "$tree-tests"
+    ctest --test-dir "$tree-tests" --output-on-failure --no-tests=error -j4
+  done
+done
+run "$root/no-optional" -DCMAKE_BUILD_TYPE=Debug -DLIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL=ON
+echo "platform: ok"

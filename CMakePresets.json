@@ -2,268 +2,78 @@
   "version": 6,
   "cmakeMinimumRequired": {
     "major": 3,
-    "minor": 25,
+    "minor": 28,
     "patch": 0
   },
+  "include": [
+    "CMakePresets.policy.json"
+  ],
   "configurePresets": [
     {
-      "name": "msvc-base",
-      "hidden": true,
-      "generator": "Visual Studio 17 2022",
-      "architecture": "x64",
-      "toolset": "v143,version=14.44",
+      "name": "docs",
+      "displayName": "Debug, static, coverage + API reference, warnings as errors (docs site)",
+      "inherits": [
+        "docs-policy"
+      ],
       "cacheVariables": {
-        "BUILD_TESTING": "ON",
-        "UNWINDTRAIL_WARNINGS_AS_ERRORS": "ON"
+        "LIBUNWINDTRAIL_BUILD_API_DOCS": "ON"
       }
     },
     {
-      "name": "msvc-static",
-      "inherits": "msvc-base",
-      "binaryDir": "${sourceDir}/out/msvc-static",
+      "name": "fuzz",
+      "displayName": "Clang only: fuzz targets as libFuzzer executables, ASan + UBSan",
+      "inherits": [
+        "fuzz-policy"
+      ],
       "cacheVariables": {
-        "BUILD_SHARED_LIBS": "OFF"
-      }
-    },
-    {
-      "name": "msvc-shared",
-      "inherits": "msvc-base",
-      "binaryDir": "${sourceDir}/out/msvc-shared",
-      "cacheVariables": {
-        "BUILD_SHARED_LIBS": "ON"
-      }
-    },
-    {
-      "name": "portable",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/out/portable",
-      "cacheVariables": {
-        "UNWINDTRAIL_PORTABLE_TESTS_ONLY": "ON",
-        "BUILD_TESTING": "ON",
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
-    },
-    {
-      "name": "unix-debug",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/out/unix-debug",
-      "condition": {
-        "type": "inList",
-        "string": "${hostSystemName}",
-        "list": [
-          "Linux",
-          "Darwin",
-          "FreeBSD",
-          "OpenBSD"
-        ]
-      },
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "BUILD_SHARED_LIBS": "OFF",
-        "BUILD_TESTING": "ON",
-        "UNWINDTRAIL_WARNINGS_AS_ERRORS": "ON"
-      }
-    },
-    {
-      "name": "unix-release",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/out/unix-release",
-      "condition": {
-        "type": "inList",
-        "string": "${hostSystemName}",
-        "list": [
-          "Linux",
-          "Darwin",
-          "FreeBSD",
-          "OpenBSD"
-        ]
-      },
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "BUILD_SHARED_LIBS": "OFF",
-        "BUILD_TESTING": "ON",
-        "UNWINDTRAIL_WARNINGS_AS_ERRORS": "ON"
-      }
-    },
-    {
-      "name": "unix-shared-debug",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/out/unix-shared-debug",
-      "condition": {
-        "type": "inList",
-        "string": "${hostSystemName}",
-        "list": [
-          "Linux",
-          "Darwin",
-          "FreeBSD",
-          "OpenBSD"
-        ]
-      },
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "BUILD_SHARED_LIBS": "ON",
-        "BUILD_TESTING": "ON",
-        "UNWINDTRAIL_WARNINGS_AS_ERRORS": "ON"
-      }
-    },
-    {
-      "name": "unix-shared-release",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/out/unix-shared-release",
-      "condition": {
-        "type": "inList",
-        "string": "${hostSystemName}",
-        "list": [
-          "Linux",
-          "Darwin",
-          "FreeBSD",
-          "OpenBSD"
-        ]
-      },
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "BUILD_SHARED_LIBS": "ON",
-        "BUILD_TESTING": "ON",
-        "UNWINDTRAIL_WARNINGS_AS_ERRORS": "ON"
+        "LIBUNWINDTRAIL_FUZZING": "ON"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "msvc-static-debug",
-      "configurePreset": "msvc-static",
-      "configuration": "Debug"
+      "name": "docs",
+      "configurePreset": "docs",
+      "targets": [
+        "all",
+        "libunwindtrail_api_docs"
+      ]
     },
     {
-      "name": "msvc-static-release",
-      "configurePreset": "msvc-static",
-      "configuration": "Release"
-    },
-    {
-      "name": "msvc-shared-debug",
-      "configurePreset": "msvc-shared",
-      "configuration": "Debug"
-    },
-    {
-      "name": "msvc-shared-release",
-      "configurePreset": "msvc-shared",
-      "configuration": "Release"
-    },
-    {
-      "name": "portable",
-      "configurePreset": "portable"
-    },
-    {
-      "name": "unix-debug",
-      "configurePreset": "unix-debug"
-    },
-    {
-      "name": "unix-release",
-      "configurePreset": "unix-release"
-    },
-    {
-      "name": "unix-shared-debug",
-      "configurePreset": "unix-shared-debug"
-    },
-    {
-      "name": "unix-shared-release",
-      "configurePreset": "unix-shared-release"
+      "name": "fuzz",
+      "configurePreset": "fuzz"
     }
   ],
   "testPresets": [
     {
-      "name": "msvc-static-debug",
-      "configurePreset": "msvc-static",
-      "configuration": "Debug",
+      "name": "docs",
+      "configurePreset": "docs",
       "output": {
-        "outputOnFailure": true
+        "outputOnFailure": true,
+        "outputJUnitFile": "test-results.xml"
       },
       "execution": {
         "noTestsAction": "error"
       }
-    },
+    }
+  ],
+  "workflowPresets": [
     {
-      "name": "msvc-static-release",
-      "configurePreset": "msvc-static",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "msvc-shared-debug",
-      "configurePreset": "msvc-shared",
-      "configuration": "Debug",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "msvc-shared-release",
-      "configurePreset": "msvc-shared",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "portable",
-      "configurePreset": "portable",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "unix-debug",
-      "configurePreset": "unix-debug",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "unix-release",
-      "configurePreset": "unix-release",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "unix-shared-debug",
-      "configurePreset": "unix-shared-debug",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "unix-shared-release",
-      "configurePreset": "unix-shared-release",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
+      "name": "docs",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "docs"
+        },
+        {
+          "type": "build",
+          "name": "docs"
+        },
+        {
+          "type": "test",
+          "name": "docs"
+        }
+      ]
     }
   ]
 }
