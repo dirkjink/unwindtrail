@@ -90,10 +90,14 @@ static void test_basic(void) {
   CHECK(a && b && a != b);
   const uintptr_t entry = TEST_FUNCTION_ADDRESS(capture_fn, capture_site);
   if (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) {
-    CHECK((uintptr_t)unwindtrail_find_enclosing_function((void *)entry) ==
-          entry);
+    const uintptr_t start =
+        (uintptr_t)unwindtrail_find_enclosing_function((void *)entry);
+    CHECK(start != 0 && start <= entry);
     CHECK((uintptr_t)unwindtrail_find_enclosing_function((void *)(entry + 1)) ==
-          entry);
+          start);
+#if !LIBUNWINDTRAIL_IS(OS_MACOS)
+    CHECK(start == entry);
+#endif
   } else {
     CHECK(unwindtrail_find_enclosing_function((void *)entry) == NULL);
   }

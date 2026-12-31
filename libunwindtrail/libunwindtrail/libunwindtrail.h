@@ -204,7 +204,8 @@ unwindtrail_get_region_start(const unwindtrail_context *context);
 
 /// \brief Finds the code region that contains an address.
 /// \param pc the address itself, not a return address
-/// \return the start of the region; null if it is not known
+/// \return the start of the region, on macOS not necessarily that of the
+/// function (see unwindtrail_get_region_start()); null if it is not known
 LIBUNWINDTRAIL_EXPORT void *unwindtrail_find_enclosing_function(void *pc);
 
 /// \brief Gives the base address of the module of a frame on Windows, as GCC

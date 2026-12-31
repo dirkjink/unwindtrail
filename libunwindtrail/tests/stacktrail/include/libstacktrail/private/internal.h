@@ -34,11 +34,13 @@ static inline void *stacktrail_own_data(void *data) {
   return ((struct stacktrail_moredata *)data)->stacktrail_data;
 }
 
-void *stacktrail_alloc(struct stacktrail_state *, size_t,
-                       stacktrail_error_callback, void *);
-void stacktrail_free(struct stacktrail_state *, void *, size_t,
-                     stacktrail_error_callback, void *);
-void stacktrail_ignore_error(void *, const char *, int);
-int stacktrail_report_frame(const struct stacktrail_state *,
-                            stacktrail_full_callback, void *, uintptr_t,
-                            const char *, int, const char *, unsigned int, int);
+void *stacktrail_alloc(struct stacktrail_state *state, size_t size,
+                       stacktrail_error_callback error, void *data);
+void stacktrail_free(struct stacktrail_state *state, void *mem, size_t size,
+                     stacktrail_error_callback error, void *data);
+void stacktrail_ignore_error(void *data, const char *msg, int errnum);
+int stacktrail_report_frame(const struct stacktrail_state *state,
+                            stacktrail_full_callback cb, void *data,
+                            uintptr_t pc, const char *file, int line,
+                            const char *name, unsigned int discriminator,
+                            int declaration);

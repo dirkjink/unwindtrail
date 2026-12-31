@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/details/platform_config.h>
 #include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/private/unix_features.h>
 
@@ -40,7 +41,13 @@ static void test_enclosing_function(void) {
   uintptr_t entry = 0;
   static_assert(sizeof entry == sizeof function);
   memcpy(&entry, (const void *)&function, sizeof entry);
-  CHECK(unwindtrail_find_enclosing_function((void *)entry) == (void *)entry);
+  const uintptr_t start =
+      (uintptr_t)unwindtrail_find_enclosing_function((void *)entry);
+  CHECK(start != 0 && start <= entry);
+#  if !LIBUNWINDTRAIL_IS(OS_MACOS)
+  // On macOS, a region can start at an earlier function.
+  CHECK(start == entry);
+#  endif
 #endif
 }
 
