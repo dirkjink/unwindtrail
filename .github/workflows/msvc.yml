@@ -1,0 +1,31 @@
+name: MSVC 17.14
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  native:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        linkage: [static, shared]
+        config: [debug, release]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset msvc-${{ matrix.linkage }}
+      - run: cmake --build --preset msvc-${{ matrix.linkage }}-${{ matrix.config }}
+      - run: ctest --preset msvc-${{ matrix.linkage }}-${{ matrix.config }}
+      - name: Install package
+        shell: pwsh
+        run: |
+          $cfg = if ('${{ matrix.config }}' -eq 'debug') { 'Debug' } else { 'Release' }
+          cmake --install out/msvc-${{ matrix.linkage }} --config $cfg --prefix "$pwd/install"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -S tests/consumer -B out/consumer -G "Visual Studio 17 2022" -A x64 -T "v143,version=14.44" "-DCMAKE_PREFIX_PATH=$pwd/install"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build out/consumer --config $cfg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Real Stacktrail CMake probes against the installed package.
+          cmake -S tests/stacktrail/discovery -B out/stacktrail-discovery -G "Visual Studio 17 2022" -A x64 -T "v143,version=14.44" "-DCMAKE_PREFIX_PATH=$pwd/install" "-DCMAKE_TRY_COMPILE_CONFIGURATION=$cfg"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = "$pwd/install/bin;$env:PATH"
+          ctest --test-dir out/consumer -C $cfg --output-on-failure
+          exit $LASTEXITCODE

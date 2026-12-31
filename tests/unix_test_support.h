@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef UNWINDTRAIL_UNIX_TEST_SUPPORT_H
+#define UNWINDTRAIL_UNIX_TEST_SUPPORT_H
+#include "check.h"
+#include <unwindtrail/unwind.h>
+#include <dlfcn.h>
+#include <string.h>
+
+/* Function-pointer representation on the targeted Unix x86-64/AArch64
+ * ABIs permits address inspection. memcpy avoids a non-ISO cast. */
+static inline uintptr_t ut_test_function_address(const void *storage, size_t size)
+{
+    uintptr_t result = 0;
+    CHECK(size == sizeof result);
+    memcpy(&result, storage, size);
+    return result;
+}
+#define UT_TEST_ADDRESS(type, fn) ut_test_function_address(&(type){fn}, sizeof(type))
+
+static inline uintptr_t ut_test_region(uintptr_t pc)
+{
+    if (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) {
+        void *start = unwindtrail_find_enclosing_function((void *)pc);
+        if (start) {
+            return (uintptr_t)start;
+        }
+    }
+    Dl_info info = {0};
+    return dladdr((void *)pc, &info) && info.dli_saddr
+        ? (uintptr_t)info.dli_saddr : 0;
+}
+#endif

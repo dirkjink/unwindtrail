@@ -1,0 +1,247 @@
+/* SPDX-License-Identifier: MIT */
+#include "check.h"
+#include "test_fixture.h"
+#include <unwind.h>
+#include <Windows.h>
+#include <string.h>
+#include <excpt.h>
+
+enum { TRACE_CAPACITY = 256 };
+typedef struct trace {
+    uintptr_t ip[TRACE_CAPACITY];
+    uintptr_t last_sp;
+    size_t count;
+    size_t stop_at;
+    bool saw_fixture;
+    HMODULE fixture_module;
+    uintptr_t capture_region;
+} trace;
+
+static _Unwind_Reason_Code collect(struct _Unwind_Context *context, void *data)
+{
+    trace *result = data;
+    int before = -1;
+    const uintptr_t ip = _Unwind_GetIPInfo(context, &before);
+    const uintptr_t sp = _Unwind_GetCFA(context);
+    CHECK(ip != 0 && (before == 0 || before == 1) && sp > result->last_sp);
+    const uintptr_t lookup = ip - (before == 0 ? 1u : 0u);
+    CHECK(ip == _Unwind_GetIP(context));
+    CHECK(_Unwind_GetGR(context, UNWINDTRAIL_X64_RIP) == ip);
+    CHECK(_Unwind_GetGR(context, UNWINDTRAIL_X64_RSP) == sp);
+    uintptr_t value = 99;
+    CHECK(!unwindtrail_try_get_gr(context, UNWINDTRAIL_X64_RAX, &value) && value == 0);
+    CHECK(unwindtrail_try_get_gr(context, UNWINDTRAIL_X64_RBX, &value));
+    const uintptr_t start = _Unwind_GetRegionStart(context);
+    if (start) {
+        CHECK(start <= lookup);
+        CHECK((uintptr_t)_Unwind_FindEnclosingFunction((void *)lookup) == start);
+    }
+    result->last_sp = sp;
+    CHECK(result->count < TRACE_CAPACITY);
+    result->ip[result->count++] = ip;
+    if (result->fixture_module) {
+        MEMORY_BASIC_INFORMATION memory = {0};
+        if (VirtualQuery((void *)lookup, &memory, sizeof memory) &&
+            memory.AllocationBase == (void *)result->fixture_module) {
+            result->saw_fixture = true;
+        }
+    }
+    if (result->count == TRACE_CAPACITY ||
+        (result->stop_at && result->count == result->stop_at)) {
+        return _URC_NORMAL_STOP;
+    }
+    return _URC_NO_REASON;
+}
+
+__declspec(noinline)
+static _Unwind_Reason_Code capture(trace *out)
+{
+    CONTEXT here;
+    RtlCaptureContext(&here);
+    out->capture_region = (uintptr_t)_Unwind_FindEnclosingFunction((void *)here.Rip);
+    volatile _Unwind_Reason_Code result = _Unwind_Backtrace(collect, out);
+    return result;
+}
+
+static void test_basic(void)
+{
+    const uint32_t caps = unwindtrail_get_capabilities();
+    const uint32_t required = UNWINDTRAIL_CAP_CFA | UNWINDTRAIL_CAP_REGION_START |
+        UNWINDTRAIL_CAP_LSDA | UNWINDTRAIL_CAP_FIND_ENCLOSING |
+        UNWINDTRAIL_CAP_X64_GR | UNWINDTRAIL_CAP_TEXT_REL_BASE;
+    CHECK((caps & required) == required);
+    CHECK(((caps & UNWINDTRAIL_CAP_IP_INFO) != 0) ==
+          (GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlVirtualUnwind2") != NULL));
+    trace t = {0};
+    const _Unwind_Reason_Code result = capture(&t);
+    CHECK(result == _URC_END_OF_STACK);
+    CHECK(t.count >= 2);
+    /* The first reported frame is the capture() caller of _Unwind_Backtrace.
+     * Its runtime function range must contain the capture function address. */
+    const void *first = _Unwind_FindEnclosingFunction((void *)(t.ip[0] - 1));
+    CHECK(first != NULL);
+    CHECK((uintptr_t)first == t.capture_region);
+    CHECK(_Unwind_FindEnclosingFunction(NULL) == NULL);
+    CHECK(_Unwind_Backtrace(NULL, NULL) == _URC_FATAL_PHASE1_ERROR);
+}
+
+__declspec(noinline)
+static _Unwind_Reason_Code capture_gcc(trace *out)
+{
+    CONTEXT here;
+    RtlCaptureContext(&here);
+    out->capture_region = (uintptr_t)_Unwind_FindEnclosingFunction((void *)here.Rip);
+    volatile _Unwind_Reason_Code result = unwindtrail_backtrace_gcc(collect, out);
+    return result;
+}
+
+static void test_callbacks(void)
+{
+    trace t = {0};
+    t.stop_at = 1;
+    CHECK(capture(&t) == _URC_NORMAL_STOP && t.count == 1);
+    t = (trace){0};
+    t.stop_at = 2;
+    CHECK(capture(&t) == _URC_NORMAL_STOP && t.count == 2);
+    t = (trace){0};
+    t.stop_at = 1;
+    CHECK(capture_gcc(&t) == _URC_FATAL_PHASE1_ERROR && t.count == 1);
+    CHECK((uintptr_t)_Unwind_FindEnclosingFunction((void *)(t.ip[0] - 1)) == t.capture_region);
+    CHECK(unwindtrail_backtrace_gcc(NULL, NULL) == _URC_FATAL_PHASE1_ERROR);
+}
+
+/* A nested walk must not change the outer callback's borrowed context. */
+static _Unwind_Reason_Code nested_callback(struct _Unwind_Context *ctx, void *data)
+{
+    size_t *calls = data;
+    const uintptr_t before = _Unwind_GetIP(ctx);
+    trace inner = {0};
+    inner.stop_at = 2;
+    CHECK(capture(&inner) == _URC_NORMAL_STOP);
+    CHECK(inner.count == 2 && before == _Unwind_GetIP(ctx));
+    ++*calls;
+    return _URC_NORMAL_STOP;
+}
+static void test_reentrant(void)
+{
+    size_t calls = 0;
+    CHECK(_Unwind_Backtrace(nested_callback, &calls) == _URC_NORMAL_STOP);
+    CHECK(calls == 1);
+}
+
+static const DWORD test_exception_code = ((DWORD)0xe1234567u);
+static _Unwind_Reason_Code raising_callback(struct _Unwind_Context *ctx, void *data)
+{
+    (void)ctx;
+    (void)data;
+    RaiseException(test_exception_code, 0, 0, NULL);
+    return _URC_NORMAL_STOP;
+}
+static void test_callback_exception(void)
+{
+    bool handled = false;
+    __try {
+        (void)_Unwind_Backtrace(raising_callback, NULL);
+    } __except (GetExceptionCode() == test_exception_code
+                    ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
+        handled = true;
+    }
+    CHECK(handled);
+}
+
+__declspec(noinline)
+static unsigned recursive(unsigned depth, trace *t)
+{
+    if (!depth) {
+        CHECK(capture(t) == _URC_END_OF_STACK);
+        return 0;
+    }
+    volatile unsigned result = recursive(depth - 1, t);
+    return result + 1;
+}
+
+static void test_recursion(void)
+{
+    trace t = {0};
+    CHECK(recursive(12, &t) == 12);
+    CHECK(t.count >= 13);
+    size_t repetitions = 0;
+    for (size_t i = 1; i < t.count; ++i) {
+        if (t.ip[i] == t.ip[i - 1]) ++repetitions;
+    }
+    CHECK(repetitions >= 8);
+}
+
+static DWORD WINAPI thread_entry(void *data)
+{
+    (void)data;
+    for (unsigned i = 0; i < 32; ++i) {
+        trace t = {0};
+        t.stop_at = 2;
+        CHECK(capture(&t) == _URC_NORMAL_STOP && t.count == 2);
+    }
+    return 0;
+}
+static void test_threads(void)
+{
+    HANDLE handles[4];
+    for (size_t i = 0; i < 4; ++i) {
+        handles[i] = CreateThread(NULL, 0, thread_entry, NULL, 0, NULL);
+        CHECK(handles[i] != NULL);
+    }
+    CHECK(WaitForMultipleObjects(4, handles, TRUE, 10000) == WAIT_OBJECT_0);
+    for (size_t i = 0; i < 4; ++i) {
+        DWORD code = 1;
+        CHECK(GetExitCodeThread(handles[i], &code) && code == 0);
+        CHECK(CloseHandle(handles[i]));
+    }
+}
+
+static int capture_fixture(void *data)
+{
+    return (int)capture((trace *)data);
+}
+static void test_dll(void)
+{
+    trace t = {0};
+    t.fixture_module = GetModuleHandleW(L"unwindtrail_test_fixture.dll");
+    CHECK(t.fixture_module != NULL);
+    CHECK(ut_fixture_invoke(capture_fixture, &t) == _URC_END_OF_STACK);
+    CHECK(t.saw_fixture);
+}
+
+__declspec(noinline)
+static void compare_reference(void)
+{
+    trace t = {0};
+    void *reference[TRACE_CAPACITY] = {0};
+    CHECK(capture(&t) == _URC_END_OF_STACK);
+    const USHORT count = CaptureStackBackTrace(0, TRACE_CAPACITY, reference, NULL);
+    CHECK(count >= 2);
+    /* Different capture call sites change leading frames. At least one common
+     * contiguous suffix of two return addresses must remain. */
+    bool found = false;
+    for (size_t i = 0; i + 1 < t.count && !found; ++i) {
+        for (size_t j = 0; j + 1 < (size_t)count && !found; ++j) {
+            found = t.ip[i] == (uintptr_t)reference[j] &&
+                    t.ip[i + 1] == (uintptr_t)reference[j + 1];
+        }
+    }
+    CHECK(found);
+}
+
+int main(int argc, char **argv)
+{
+    CHECK(argc == 2);
+    const char *name = argv[1];
+    if (strcmp(name, "basic") == 0) test_basic();
+    else if (strcmp(name, "callbacks") == 0) test_callbacks();
+    else if (strcmp(name, "recursion") == 0) test_recursion();
+    else if (strcmp(name, "threads") == 0) test_threads();
+    else if (strcmp(name, "reentrant") == 0) test_reentrant();
+    else if (strcmp(name, "callback_exception") == 0) test_callback_exception();
+    else if (strcmp(name, "dll") == 0) test_dll();
+    else if (strcmp(name, "reference") == 0) compare_reference();
+    else CHECK(false);
+    return 0;
+}
