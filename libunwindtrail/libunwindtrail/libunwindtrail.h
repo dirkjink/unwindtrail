@@ -101,19 +101,19 @@ typedef enum unwindtrail_x64_register {
 typedef enum unwindtrail_capability {
   /// unwindtrail_get_ip_info() recognizes interrupted instructions, as far
   /// as the unwinder does.
-  UNWINDTRAIL_CAP_IP_INFO = 1u << 0,
+  UNWINDTRAIL_CAP_IP_INFO = 1U << 0,
   /// unwindtrail_get_cfa()
-  UNWINDTRAIL_CAP_CFA = 1u << 1,
+  UNWINDTRAIL_CAP_CFA = 1U << 1,
   /// unwindtrail_get_region_start()
-  UNWINDTRAIL_CAP_REGION_START = 1u << 2,
+  UNWINDTRAIL_CAP_REGION_START = 1U << 2,
   /// unwindtrail_get_language_specific_data()
-  UNWINDTRAIL_CAP_LSDA = 1u << 3,
+  UNWINDTRAIL_CAP_LSDA = 1U << 3,
   /// unwindtrail_find_enclosing_function()
-  UNWINDTRAIL_CAP_FIND_ENCLOSING = 1u << 4,
+  UNWINDTRAIL_CAP_FIND_ENCLOSING = 1U << 4,
   /// unwindtrail_get_gr() knows at least one register of x86-64.
-  UNWINDTRAIL_CAP_X64_GR = 1u << 5,
+  UNWINDTRAIL_CAP_X64_GR = 1U << 5,
   /// unwindtrail_get_text_rel_base()
-  UNWINDTRAIL_CAP_TEXT_REL_BASE = 1u << 6
+  UNWINDTRAIL_CAP_TEXT_REL_BASE = 1U << 6
 } unwindtrail_capability;
 
 /// \brief Tells which queries the unwinder of this system answers.

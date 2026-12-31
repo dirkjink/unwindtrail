@@ -4,6 +4,8 @@
 
 #include <libunwindtrail/private/walk.h>
 
+#include <libunwindtrail/libunwindtrail.h>
+
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>

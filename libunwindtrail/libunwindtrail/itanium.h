@@ -22,6 +22,9 @@
 #include <libunwindtrail/libunwindtrail.h>
 
 /// \cond INTERNAL
+// The macros have the reserved names of <unwind.h>; that is the purpose of
+// this header.
+// NOLINTBEGIN(bugprone-reserved-identifier,readability-identifier-naming)
 #define _Unwind_Reason_Code unwindtrail_reason_code
 #define _Unwind_Context unwindtrail_context
 #define _Unwind_Trace_Fn unwindtrail_trace_fn
@@ -92,4 +95,5 @@ static inline _Unwind_Ptr unwindtrail_itanium_region(
 #define _Unwind_GetGR unwindtrail_itanium_gr
 #define _Unwind_GetRegionStart unwindtrail_itanium_region
 #define _Unwind_FindEnclosingFunction unwindtrail_find_enclosing_function
+// NOLINTEND(bugprone-reserved-identifier,readability-identifier-naming)
 /// \endcond

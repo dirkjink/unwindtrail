@@ -2,12 +2,15 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/private/walk.h>
 
 #include <libstacktrail/private/internal.h>
 #include <support/check.h>
 
 #include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 /* Deterministic backend, but use the production walk core, accessors and
@@ -29,10 +32,13 @@ static const input_frame invalid[] = {
     {0x101, false}, {1, false}, {0x301, false}};
 static const input_frame zero[] = {{0x101, false}, {0, false}, {0x301, false}};
 
+// The entry points have no parameter for the backend, so its state is global.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
 static const input_frame *inputs;
 static size_t input_count, next_input, attempts;
 static unwindtrail_step_result terminal;
 static unwindtrail_reason_code last_reason;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 static void reset(const input_frame *frames, size_t count,
                   unwindtrail_step_result end) {
@@ -68,14 +74,14 @@ static unwindtrail_reason_code capture(unwindtrail_trace_fn callback,
   return last_reason;
 }
 
-unwindtrail_reason_code unwindtrail_backtrace(unwindtrail_trace_fn cb,
-                                              void *data) {
-  return capture(cb, data, UNWINDTRAIL_CALLBACK_PROPAGATE);
+unwindtrail_reason_code unwindtrail_backtrace(unwindtrail_trace_fn callback,
+                                              void *user_data) {
+  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_PROPAGATE);
 }
 
-unwindtrail_reason_code unwindtrail_backtrace_gcc(unwindtrail_trace_fn cb,
-                                                  void *data) {
-  return capture(cb, data, UNWINDTRAIL_CALLBACK_GCC_SEH);
+unwindtrail_reason_code unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback,
+                                                  void *user_data) {
+  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_GCC_SEH);
 }
 
 typedef struct result {

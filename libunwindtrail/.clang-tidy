@@ -6,8 +6,12 @@
 # readability-implicit-bool-conversion is off: in C, a comparison and "!"
 # give an int, so with the bool of C23 it reports every condition that is
 # returned or stored as bool (docs/guide/code.md, "C names").
+# performance-no-int-to-ptr is off: addresses of code and of the stack are
+# numbers here, and the interface of <unwind.h> takes them as pointers.
+# modernize-use-nullptr is off: files that MSVC compiles use NULL
+# (docs/decisions/0001-adopt-cmake-canonical.md, CODE-33).
 InheritParentConfig: true
-Checks: "-readability-implicit-bool-conversion"
+Checks: "-readability-implicit-bool-conversion,-performance-no-int-to-ptr,-modernize-use-nullptr"
 CheckOptions:
   readability-identifier-naming.StructCase: lower_case
   readability-identifier-naming.UnionCase: lower_case

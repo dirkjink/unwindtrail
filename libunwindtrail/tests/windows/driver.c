@@ -28,7 +28,7 @@ static _Unwind_Reason_Code collect(struct _Unwind_Context *context,
   const uintptr_t ip = _Unwind_GetIPInfo(context, &before);
   const uintptr_t sp = _Unwind_GetCFA(context);
   CHECK(ip != 0 && (before == 0 || before == 1) && sp > result->last_sp);
-  const uintptr_t lookup = ip - (before == 0 ? 1u : 0u);
+  const uintptr_t lookup = ip - (before == 0 ? 1U : 0U);
   CHECK(ip == _Unwind_GetIP(context));
   CHECK(_Unwind_GetGR(context, UNWINDTRAIL_X64_RIP) == ip);
   CHECK(_Unwind_GetGR(context, UNWINDTRAIL_X64_RSP) == sp);
@@ -132,7 +132,7 @@ static void test_reentrant(void) {
   CHECK(calls == 1);
 }
 
-static const DWORD test_exception_code = ((DWORD)0xe1234567u);
+static const DWORD test_exception_code = ((DWORD)0xe1234567U);
 static _Unwind_Reason_Code raising_callback(struct _Unwind_Context *ctx,
                                             void *data) {
   (void)ctx;

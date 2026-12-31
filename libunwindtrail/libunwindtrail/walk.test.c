@@ -4,8 +4,12 @@
 
 #include <libunwindtrail/private/walk.h>
 
+#include <libunwindtrail/libunwindtrail.h>
+
 #include <support/check.h>
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 typedef struct fixture {
@@ -104,6 +108,8 @@ static void test_gcc_stop(void) {
                          UNWINDTRAIL_CALLBACK_GCC_SEH) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(c.count == 2);
+  // A value outside the enum on purpose.
+  // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          (unwindtrail_callback_policy)99) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);

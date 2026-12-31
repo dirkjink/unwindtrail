@@ -3,9 +3,12 @@
 // SPDX-License-Identifier: MIT
 
 #include <libunwindtrail/details/platform_config.h>
+#include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/private/windows_x64.h>
 
 #include <excpt.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #if !LIBUNWINDTRAIL_IS(OS_WINDOWS) || !LIBUNWINDTRAIL_IS(CPU_X86_64)
@@ -33,7 +36,7 @@ static bool executable_address(uintptr_t address) {
   if (!query_memory(address, &memory)) {
     return false;
   }
-  switch (memory.Protect & 0xffu) {
+  switch (memory.Protect & 0xffU) {
     case PAGE_EXECUTE:
     case PAGE_EXECUTE_READ:
     case PAGE_EXECUTE_READWRITE:
@@ -53,7 +56,7 @@ static bool readable_slot(uintptr_t address, size_t size) {
   if (offset >= memory.RegionSize || size > memory.RegionSize - offset) {
     return false;
   }
-  switch (memory.Protect & 0xffu) {
+  switch (memory.Protect & 0xffU) {
     case PAGE_READONLY:
     case PAGE_READWRITE:
     case PAGE_WRITECOPY:

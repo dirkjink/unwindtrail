@@ -9,6 +9,8 @@
 #include <support/check.h>
 
 #include <dlfcn.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 /* Function-pointer representation on the targeted Unix x86-64/AArch64
@@ -21,7 +23,7 @@ static inline uintptr_t test_function_address(const void *storage,
   return result;
 }
 #define TEST_FUNCTION_ADDRESS(type, fn) \
-  test_function_address(&(type){fn}, sizeof(type))
+  test_function_address((const void *)&(type){fn}, sizeof(type))
 
 static inline uintptr_t test_region(uintptr_t pc) {
   if (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) {

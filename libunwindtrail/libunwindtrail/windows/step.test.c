@@ -2,10 +2,12 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/private/windows_x64.h>
 
 #include <support/check.h>
 
+#include <stdint.h>
 #include <string.h>
 
 /* Synthetic metadata and an instrumented replacement for RtlVirtualUnwind2.

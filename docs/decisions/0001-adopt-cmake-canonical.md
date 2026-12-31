@@ -36,6 +36,7 @@ rules, each with an ID.
 | TEST-1 | `libunwindtrail.stacktrail_contract.test` has four targets from one source | It is compiled with four sets of macros, and the names of targets must differ. |
 | DEP-12 | Five files of stacktrail are copied into `libunwindtrail/tests/stacktrail/upstream/`, unchanged and with their license | The test needs exactly these files at one commit, and builds two of them outside their project. |
 | QA-4 | clang-tidy does not see the code for Windows, nor the files of stacktrail | The preset `tidy` runs on Linux and checks what is compiled there. Names and suppressions in the Windows code depend on reviews. |
+| QA-3 | Two more checks of clang-tidy are off, with the reasons in `libunwindtrail/.clang-tidy` | One does not fit a library that handles addresses as numbers, the other needs all of C23. |
 | TOOL-2 | CI also builds on macOS and Windows (part of "Build"), and on FreeBSD and OpenBSD (a workflow of its own) | The library exists for these platforms. |
 | PRE-1, PRE-4 | macOS, Windows and the BSDs are built without presets | The presets need vcpkg and have the warning flags of GCC and Clang. The package has no dependencies. |
 | REL-7 | [actions/attest](https://github.com/actions/attest) signs the provenance, not the SLSA generator | The generator was archived in December 2026. The attestation gives SLSA build level 2; level 3 would need the build in a reusable workflow of its own. |

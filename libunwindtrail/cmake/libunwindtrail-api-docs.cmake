@@ -21,6 +21,8 @@ set(DOXYGEN_FULL_PATH_NAMES YES)
 set(DOXYGEN_STRIP_FROM_PATH "${PROJECT_SOURCE_DIR}" "${PROJECT_BINARY_DIR}")
 set(DOXYGEN_STRIP_FROM_INC_PATH ${DOXYGEN_STRIP_FROM_PATH})
 set(DOXYGEN_RECURSIVE YES)
+# private/ is never installed and no part of the API (LAY-4).
+set(DOXYGEN_EXCLUDE_PATTERNS "*/private/*")
 set(DOXYGEN_FILE_PATTERNS "*.h" "*.dox")
 # "Data Structures" instead of "Classes", as fits C.
 set(DOXYGEN_OPTIMIZE_OUTPUT_FOR_C YES)

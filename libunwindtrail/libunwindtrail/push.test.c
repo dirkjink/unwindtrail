@@ -2,10 +2,13 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/private/walk.h>
 
 #include <support/check.h>
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 typedef struct result {

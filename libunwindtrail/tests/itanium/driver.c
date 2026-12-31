@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: MIT
 
 #include <libunwindtrail/details/platform_config.h>
+#include <libunwindtrail/libunwindtrail.h>
 
 #include <support/check.h>
 
+#include <stdint.h>
 #include <unwind.h>
 
 _Static_assert(sizeof(_Unwind_Ptr) == 8, "pointer width on x64");

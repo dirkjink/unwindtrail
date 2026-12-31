@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-#include <libstacktrail/stacktrail.h>
+#include <libstacktrail/stacktrail.h>  // IWYU pragma: export
 
 /* Narrow, test-only substitutes for the non-unwind dependencies of the
  * two upstream entry points. Not an ABI-compatible Stacktrail state. */

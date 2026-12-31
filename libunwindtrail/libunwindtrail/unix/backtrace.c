@@ -3,18 +3,25 @@
 // SPDX-License-Identifier: MIT
 
 #include <libunwindtrail/details/platform_config.h>
+#include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/private/unix_features.h>
 #include <libunwindtrail/private/walk.h>
+
+#include <stdint.h>
 
 /* This is the actual compiler/runtime header, NOT the project shim.
  * The compat include path belongs exclusively to consumer targets. */
 #include <unwind.h>
 
+// In C23 enumerators have the type of their enum: without the casts GCC warns
+// about comparing two enums. clang-tidy still takes them for int.
+// NOLINTBEGIN(readability-redundant-casting)
 static_assert((int)_URC_NO_REASON == (int)UNWINDTRAIL_NO_REASON &&
                   (int)_URC_END_OF_STACK == (int)UNWINDTRAIL_END_OF_STACK &&
                   (int)_URC_FATAL_PHASE1_ERROR ==
                       (int)UNWINDTRAIL_FATAL_PHASE1_ERROR,
               "Unexpected native unwind reason codes");
+// NOLINTEND(readability-redundant-casting)
 
 #if LIBUNWINDTRAIL_HAVE_LSDA
 static unwindtrail_ptr native_handler_data(const void *opaque) {
@@ -84,7 +91,7 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
   }                                                                 \
   unwindtrail_push_state state = {.callback = callback,             \
                                   .data = user_data,                \
-                                  .policy = selected_policy,        \
+                                  .policy = (selected_policy),      \
                                   .skip = 1,                        \
                                   .limit = UNWINDTRAIL_MAX_FRAMES}; \
   const _Unwind_Reason_Code native_result =                         \

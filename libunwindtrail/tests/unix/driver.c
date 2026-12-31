@@ -2,10 +2,15 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/libunwindtrail.h>
+
+#include <support/check.h>
 #include <support/unix_regions.h>
 
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stddef.h>
+#include <stdint.h>
 
 enum { CAPACITY = 128 };
 
@@ -126,6 +131,8 @@ static void test_callbacks(void) {
   }
 }
 
+// Recursion is what the test needs.
+// NOLINTNEXTLINE(misc-no-recursion)
 __attribute__((noinline)) static unsigned recursive(unsigned depth, trace *r) {
   if (!depth) {
     CHECK(capture_site(r) == UNWINDTRAIL_NORMAL_STOP);
@@ -176,6 +183,8 @@ static void *thread_entry(void *arg) {
 }
 
 static void test_threads(void) {
+  // glibc defines pthread_t in a header that programs must not include.
+  // NOLINTNEXTLINE(misc-include-cleaner)
   pthread_t threads[4];
   for (size_t i = 0; i < 4; ++i) {
     CHECK(pthread_create(&threads[i], NULL, thread_entry, NULL) == 0);

@@ -8,4 +8,4 @@
 /// \brief `<unwind.h>` for users of `unwindtrail::itanium`; see
 /// `<libunwindtrail/itanium.h>`.
 
-#include <libunwindtrail/itanium.h>
+#include <libunwindtrail/itanium.h>  // IWYU pragma: export

@@ -4,6 +4,11 @@
 
 #include <libunwindtrail/private/walk.h>
 
+#include <libunwindtrail/libunwindtrail.h>
+
+#include <stddef.h>
+#include <stdint.h>
+
 static unwindtrail_reason_code map_callback(
     unwindtrail_reason_code reason, unwindtrail_callback_policy policy) {
   return policy == UNWINDTRAIL_CALLBACK_GCC_SEH ? UNWINDTRAIL_FATAL_PHASE1_ERROR

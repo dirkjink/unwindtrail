@@ -3,11 +3,15 @@
 // SPDX-License-Identifier: MIT
 
 #include <libunwindtrail/details/platform_config.h>
-#include <libunwindtrail/libunwindtrail.h>
 
 #include <libstacktrail/private/internal.h>
 #include <support/check.h>
+
+#include <stddef.h>
+#include <stdint.h>
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS)
+#  include <libunwindtrail/libunwindtrail.h>
+
 #  include <Windows.h>
 #  define TEST_NOINLINE __declspec(noinline)
 static uintptr_t test_region(uintptr_t pc) {

@@ -4,6 +4,8 @@
 
 #include <libstacktrail/private/internal.h>
 
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 void *stacktrail_alloc(struct stacktrail_state *state, size_t size,
@@ -46,17 +48,17 @@ int stacktrail_report_frame(const struct stacktrail_state *state,
 
 /* Deterministic symbolizer substitute, deliberately not a DWARF/PDB test. */
 int stacktrail_pcinfo(struct stacktrail_state *state, uintptr_t pc,
-                      stacktrail_full_callback cb,
-                      stacktrail_error_callback error, void *data) {
+                      stacktrail_full_callback callback,
+                      stacktrail_error_callback error_callback, void *data) {
   ++state->symbol_calls;
   if (state->missing_pc && pc == state->missing_pc) {
-    error(data, "fixture: no debug info", -1);
+    error_callback(data, "fixture: no debug info", -1);
     return 0;
   }
-  int result = stacktrail_report_frame(state, cb, data, pc, "fixture.c", 10,
-                                       "frame", 0, 10);
+  int result = stacktrail_report_frame(state, callback, data, pc, "fixture.c",
+                                       10, "frame", 0, 10);
   if (!result && state->inline_pc && pc == state->inline_pc) {
-    result = stacktrail_report_frame(state, cb, data, pc, "fixture.c", 20,
+    result = stacktrail_report_frame(state, callback, data, pc, "fixture.c", 20,
                                      "inline_frame", 0, 20);
   }
   return result;
