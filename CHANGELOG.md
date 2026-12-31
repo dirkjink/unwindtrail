@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.4.0
+
+The project follows the template
+[cmake-canonical](https://github.com/dirkjink/cmake-canonical)
+([decision 0001](docs/decisions/0001-adopt-cmake-canonical.md)). The functions,
+types and enumerators `unwindtrail_*` and `UNWINDTRAIL_*` are unchanged;
+these names are not:
+
+| 0.3 | 0.4 |
+| --- | --- |
+| `find_package(unwindtrail 0.3)` | `find_package(libunwindtrail 0.4)`; the targets keep their names |
+| `<unwindtrail/unwind.h>` | `<libunwindtrail/libunwindtrail.h>` |
+| `<unwindtrail/itanium_compat.h>` | `<libunwindtrail/itanium.h>` |
+| `UNWINDTRAIL_COMPAT_GCC_SEH` | `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` |
+| `UNWINDTRAIL_API`, `UNWINDTRAIL_STATIC` | `LIBUNWINDTRAIL_EXPORT`, `LIBUNWINDTRAIL_STATIC_DEFINE`, in `<libunwindtrail/export.h>` |
+| `unwindtrail_compat_*` (inline helpers) | `unwindtrail_itanium_*` |
+| CMake options `UNWINDTRAIL_*` | `LIBUNWINDTRAIL_*` |
+
+- New: `<libunwindtrail/version.h>`, the API reference, a fuzz target for the
+  core, a unit test for the Unix backend, and a check of the supported
+  targets with Clang.
+- Debug builds of the library have the suffix `d`; the soname is
+  `libunwindtrail.so.0.4`.
+- CMake 3.28 or newer is required.
+- Removed: `UNWINDTRAIL_WARNINGS_AS_ERRORS` (use
+  `CMAKE_COMPILE_WARNING_AS_ERROR`), `UNWINDTRAIL_BUILD_EXAMPLES` (the example is
+  a test now), and `UNWINDTRAIL_PORTABLE_TESTS_ONLY` with its mock of an
+  installed package; the tests of the core run in every static build.
+- The documents are no longer installed, only the license.
+
 ## 0.3.0 — unwindtrail
 
 - Renamed former winunwind project, C API, include paths, CMake targets,

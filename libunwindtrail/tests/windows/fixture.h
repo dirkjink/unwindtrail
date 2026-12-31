@@ -1,11 +1,13 @@
-/* SPDX-License-Identifier: MIT */
-#ifndef UNWINDTRAIL_TEST_FIXTURE_H
-#define UNWINDTRAIL_TEST_FIXTURE_H
-typedef int (*ut_fixture_callback)(void *);
-#ifdef UT_FIXTURE_BUILD
-#define UT_FIXTURE_API __declspec(dllexport)
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+typedef int (*fixture_callback)(void *);
+#ifdef TEST_FIXTURE_BUILD
+#define TEST_FIXTURE_API __declspec(dllexport)
 #else
-#define UT_FIXTURE_API __declspec(dllimport)
+#define TEST_FIXTURE_API __declspec(dllimport)
 #endif
-UT_FIXTURE_API int ut_fixture_invoke(ut_fixture_callback cb, void *data);
-#endif
+TEST_FIXTURE_API int fixture_invoke(fixture_callback cb, void *data);

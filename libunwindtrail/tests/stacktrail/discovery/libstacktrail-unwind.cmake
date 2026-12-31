@@ -6,7 +6,7 @@ include(CheckCSourceCompiles)
 
 # Opt-in only. This selects the installed source-compatible unwinder;
 # it does not make the rest of libstacktrail compile with MSVC.
-option(LIBSTACKTRAIL_USE_UNWINDTRAIL "Use an installed unwindtrail package" OFF)
+option(LIBSTACKTRAIL_USE_UNWINDTRAIL "Use an installed libunwindtrail package" OFF)
 
 # Some C drivers leave the unwinder to the application. Test a real link,
 # even with a toolchain that normally checks by building a static archive.
@@ -24,7 +24,7 @@ function(libstacktrail_find_unwinder)
   if(NOT "$CACHE{LIBSTACKTRAIL_HAVE_UNWIND}" STREQUAL "" AND NOT $CACHE{LIBSTACKTRAIL_HAVE_UNWIND})
     set(keys "")
   elseif(LIBSTACKTRAIL_USE_UNWINDTRAIL)
-    find_package(unwindtrail 0.3 CONFIG REQUIRED)
+    find_package(libunwindtrail 0.4 CONFIG REQUIRED)
     set(libs_UNWINDTRAIL unwindtrail::itanium)
     set(keys UNWINDTRAIL)
   endif()

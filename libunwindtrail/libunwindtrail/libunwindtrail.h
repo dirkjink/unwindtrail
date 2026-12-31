@@ -1,131 +1,218 @@
-/* SPDX-License-Identifier: MIT */
-#ifndef UNWINDTRAIL_UNWIND_H
-#define UNWINDTRAIL_UNWIND_H
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+/// \file
+/// \brief Backtraces of the current thread, and what is known of each frame.
+
+#include <libunwindtrail/export.h>
 
 #include <stdbool.h>
 #include <stdint.h>
-
-#if defined(_WIN32) && !defined(UNWINDTRAIL_STATIC)
-# if defined(UNWINDTRAIL_BUILD_DLL)
-#  define UNWINDTRAIL_API __declspec(dllexport)
-# else
-#  define UNWINDTRAIL_API __declspec(dllimport)
-# endif
-#elif defined(__GNUC__) || defined(__clang__)
-# define UNWINDTRAIL_API __attribute__((visibility("default")))
-#else
-# define UNWINDTRAIL_API
-#endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* Numeric values match the Itanium/GCC unwind reason codes. */
+/// \brief Result of a callback or of a walk, with the values of the Itanium
+/// C++ ABI and GCC.
 typedef enum unwindtrail_reason_code {
-    UNWINDTRAIL_NO_REASON = 0,
-    UNWINDTRAIL_FOREIGN_EXCEPTION_CAUGHT = 1,
-    UNWINDTRAIL_FATAL_PHASE2_ERROR = 2,
-    UNWINDTRAIL_FATAL_PHASE1_ERROR = 3,
-    UNWINDTRAIL_NORMAL_STOP = 4,
-    UNWINDTRAIL_END_OF_STACK = 5,
-    UNWINDTRAIL_HANDLER_FOUND = 6,
-    UNWINDTRAIL_INSTALL_CONTEXT = 7,
-    UNWINDTRAIL_CONTINUE_UNWIND = 8
+  /// Continue the walk.
+  UNWINDTRAIL_NO_REASON = 0,
+  /// Defined by the ABI, never returned by the library itself.
+  UNWINDTRAIL_FOREIGN_EXCEPTION_CAUGHT = 1,
+  /// Defined by the ABI, never returned by the library itself.
+  UNWINDTRAIL_FATAL_PHASE2_ERROR = 2,
+  /// The walk failed, or its arguments are not valid.
+  UNWINDTRAIL_FATAL_PHASE1_ERROR = 3,
+  /// For a callback that stops the walk.
+  UNWINDTRAIL_NORMAL_STOP = 4,
+  /// The walk reached the end of the stack.
+  UNWINDTRAIL_END_OF_STACK = 5,
+  /// Defined by the ABI, never returned by the library itself.
+  UNWINDTRAIL_HANDLER_FOUND = 6,
+  /// Defined by the ABI, never returned by the library itself.
+  UNWINDTRAIL_INSTALL_CONTEXT = 7,
+  /// Defined by the ABI, never returned by the library itself.
+  UNWINDTRAIL_CONTINUE_UNWIND = 8
 } unwindtrail_reason_code;
 
-/* Pointer-sized ABI scalar types (LP64 or LLP64). */
+/// \brief Address, as wide as a pointer.
 typedef uintptr_t unwindtrail_ptr;
+/// \brief Unsigned register value, as wide as a pointer.
 typedef uintptr_t unwindtrail_word;
+/// \brief Signed register value, as wide as a pointer.
 typedef intptr_t unwindtrail_sword;
 
 struct unwindtrail_context;
+/// \brief One frame. Valid only during the callback that receives it.
 typedef struct unwindtrail_context unwindtrail_context;
-typedef unwindtrail_reason_code (*unwindtrail_trace_fn)(unwindtrail_context *, void *);
 
-/* x86-64 DWARF register numbering. Windows exposes its recoverable
- * integer registers. On Unix/x86-64 only RIP is exposed; on other Unix
- * architectures none of these x64 register IDs represents a register. */
+/// \brief Receives each frame, the innermost first. Any result other than
+/// ::UNWINDTRAIL_NO_REASON stops the walk.
+typedef unwindtrail_reason_code (*unwindtrail_trace_fn)(
+    unwindtrail_context *context, void *user_data);
+
+/// \brief Registers of x86-64 with their DWARF numbers.
+///
+/// Windows reports the registers it can recover. Unix reports only
+/// ::UNWINDTRAIL_X64_RIP, and on other processors none.
 typedef enum unwindtrail_x64_register {
-    UNWINDTRAIL_X64_RAX = 0, UNWINDTRAIL_X64_RDX = 1,
-    UNWINDTRAIL_X64_RCX = 2, UNWINDTRAIL_X64_RBX = 3,
-    UNWINDTRAIL_X64_RSI = 4, UNWINDTRAIL_X64_RDI = 5,
-    UNWINDTRAIL_X64_RBP = 6, UNWINDTRAIL_X64_RSP = 7,
-    UNWINDTRAIL_X64_R8 = 8, UNWINDTRAIL_X64_R9 = 9,
-    UNWINDTRAIL_X64_R10 = 10, UNWINDTRAIL_X64_R11 = 11,
-    UNWINDTRAIL_X64_R12 = 12, UNWINDTRAIL_X64_R13 = 13,
-    UNWINDTRAIL_X64_R14 = 14, UNWINDTRAIL_X64_R15 = 15,
-    UNWINDTRAIL_X64_RIP = 16
+  /// Register RAX.
+  UNWINDTRAIL_X64_RAX = 0,
+  /// Register RDX.
+  UNWINDTRAIL_X64_RDX = 1,
+  /// Register RCX.
+  UNWINDTRAIL_X64_RCX = 2,
+  /// Register RBX.
+  UNWINDTRAIL_X64_RBX = 3,
+  /// Register RSI.
+  UNWINDTRAIL_X64_RSI = 4,
+  /// Register RDI.
+  UNWINDTRAIL_X64_RDI = 5,
+  /// Register RBP.
+  UNWINDTRAIL_X64_RBP = 6,
+  /// Register RSP.
+  UNWINDTRAIL_X64_RSP = 7,
+  /// Register R8.
+  UNWINDTRAIL_X64_R8 = 8,
+  /// Register R9.
+  UNWINDTRAIL_X64_R9 = 9,
+  /// Register R10.
+  UNWINDTRAIL_X64_R10 = 10,
+  /// Register R11.
+  UNWINDTRAIL_X64_R11 = 11,
+  /// Register R12.
+  UNWINDTRAIL_X64_R12 = 12,
+  /// Register R13.
+  UNWINDTRAIL_X64_R13 = 13,
+  /// Register R14.
+  UNWINDTRAIL_X64_R14 = 14,
+  /// Register R15.
+  UNWINDTRAIL_X64_R15 = 15,
+  /// Register RIP.
+  UNWINDTRAIL_X64_RIP = 16
 } unwindtrail_x64_register;
 
-/* Backend capabilities. A set bit means the corresponding query is
- * implemented by the provider; it does not guarantee data for every frame.
- * IP_INFO means the backend has an instruction-before flag, not that it
- * detects all possible signal/machine frames. */
+/// \brief Bits of unwindtrail_get_capabilities(). A bit says that the
+/// unwinder answers the query, not that it has data for every frame.
 typedef enum unwindtrail_capability {
-    UNWINDTRAIL_CAP_IP_INFO = 1u << 0,
-    UNWINDTRAIL_CAP_CFA = 1u << 1,
-    UNWINDTRAIL_CAP_REGION_START = 1u << 2,
-    UNWINDTRAIL_CAP_LSDA = 1u << 3,
-    UNWINDTRAIL_CAP_FIND_ENCLOSING = 1u << 4,
-    UNWINDTRAIL_CAP_X64_GR = 1u << 5,
-    UNWINDTRAIL_CAP_TEXT_REL_BASE = 1u << 6
+  /// unwindtrail_get_ip_info() recognizes interrupted instructions, as far
+  /// as the unwinder does.
+  UNWINDTRAIL_CAP_IP_INFO = 1u << 0,
+  /// unwindtrail_get_cfa()
+  UNWINDTRAIL_CAP_CFA = 1u << 1,
+  /// unwindtrail_get_region_start()
+  UNWINDTRAIL_CAP_REGION_START = 1u << 2,
+  /// unwindtrail_get_language_specific_data()
+  UNWINDTRAIL_CAP_LSDA = 1u << 3,
+  /// unwindtrail_find_enclosing_function()
+  UNWINDTRAIL_CAP_FIND_ENCLOSING = 1u << 4,
+  /// unwindtrail_get_gr() knows at least one register of x86-64.
+  UNWINDTRAIL_CAP_X64_GR = 1u << 5,
+  /// unwindtrail_get_text_rel_base()
+  UNWINDTRAIL_CAP_TEXT_REL_BASE = 1u << 6
 } unwindtrail_capability;
 
-UNWINDTRAIL_API uint32_t unwindtrail_get_capabilities(void);
+/// \brief Tells which queries the unwinder of this system answers.
+/// \return a combination of the bits of ::unwindtrail_capability
+LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 
-/* Walk the current thread. The first callback describes this function's
- * caller. Context pointers are borrowed and valid only during that callback.
- * A nonzero callback result is returned unchanged. */
-UNWINDTRAIL_API unwindtrail_reason_code unwindtrail_backtrace(
-    unwindtrail_trace_fn callback, void *user_data);
+/// \brief Walks the stack of the current thread. The first frame is the
+/// caller of this function.
+/// \param callback receives each frame
+/// \param user_data is passed to the callback unchanged
+/// \return the result with which the callback stopped the walk,
+///   ::UNWINDTRAIL_END_OF_STACK at the end of the stack, or
+///   ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the walk failed, reached the limit
+///   of 4096 frames, or has no callback. The frames reported before an error
+///   are valid.
+LIBUNWINDTRAIL_EXPORT unwindtrail_reason_code
+unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data);
 
-/* GCC SEH-style result policy on every backend: stop on any nonzero
- * callback result and return
- * UNWINDTRAIL_FATAL_PHASE1_ERROR instead of propagating the result. */
-UNWINDTRAIL_API unwindtrail_reason_code unwindtrail_backtrace_gcc(
-    unwindtrail_trace_fn callback, void *user_data);
+/// \brief Like unwindtrail_backtrace(), but returns
+/// ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the callback stops the walk, as GCC
+/// does on Windows.
+/// \param callback receives each frame
+/// \param user_data is passed to the callback unchanged
+/// \return ::UNWINDTRAIL_END_OF_STACK or ::UNWINDTRAIL_FATAL_PHASE1_ERROR
+LIBUNWINDTRAIL_EXPORT unwindtrail_reason_code
+unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data);
 
-/* NULL context returns zero; non-NULL context must be a live callback context.
- * IP is normally a return address; IPInfo passes through an available
- * native instruction-before flag (otherwise zero). */
-UNWINDTRAIL_API uintptr_t unwindtrail_get_ip(const unwindtrail_context *context);
-UNWINDTRAIL_API uintptr_t unwindtrail_get_ip_info(
+/// \brief Gives the instruction address of a frame, normally the return
+/// address. To look up the function or line, use the address minus 1; see
+/// unwindtrail_get_ip_info() for the exception.
+/// \param context the frame, or null
+/// \return the address; 0 for null
+LIBUNWINDTRAIL_EXPORT uintptr_t
+unwindtrail_get_ip(const unwindtrail_context *context);
+
+/// \brief Gives the instruction address of a frame and tells whether that
+/// instruction has not run yet, as in a frame that a signal interrupted.
+/// \param context the frame, or null
+/// \param ip_before_instruction receives 1 if the address itself is to be
+///   looked up, and 0 if it is a return address or the unwinder cannot tell;
+///   may be null
+/// \return the address; 0 for null
+LIBUNWINDTRAIL_EXPORT uintptr_t unwindtrail_get_ip_info(
     const unwindtrail_context *context, int *ip_before_instruction);
 
-/* Windows: virtual cursor SP. Unix: native _Unwind_GetCFA result
- * when available, otherwise zero. CFA is not necessarily the CPU SP. */
-UNWINDTRAIL_API uintptr_t unwindtrail_get_cfa(const unwindtrail_context *context);
+/// \brief Gives the canonical frame address (CFA). On Windows this is the
+/// stack pointer of the frame; on Unix it is not necessarily.
+/// \param context the frame, or null
+/// \return the address; 0 if it is not available
+LIBUNWINDTRAIL_EXPORT uintptr_t
+unwindtrail_get_cfa(const unwindtrail_context *context);
 
-/* Registers that cannot be recovered reliably are not reported as valid.
- * try_get_gr returns false and sets *value to zero on failure if non-NULL. */
-UNWINDTRAIL_API bool unwindtrail_try_get_gr(
+/// \brief Reads a register of a frame, if it can be recovered reliably.
+/// \param context the frame, or null
+/// \param reg a value of ::unwindtrail_x64_register
+/// \param value receives the register, or 0 if it is not available; if null,
+///   the function returns false
+/// \return whether the register is available
+LIBUNWINDTRAIL_EXPORT bool unwindtrail_try_get_gr(
     const unwindtrail_context *context, int reg, uintptr_t *value);
-UNWINDTRAIL_API uintptr_t unwindtrail_get_gr(
-    const unwindtrail_context *context, int reg);
 
-/* Unix: native language-specific data address (LSDA), if available.
- * Windows: opaque native handler data, NOT a DWARF/Itanium LSDA.
- * Zero if unavailable; never parsed by unwindtrail.
- * Validity is limited to the live callback and loaded module lifetime.
- * This query does not invoke any exception handler. */
-UNWINDTRAIL_API unwindtrail_ptr unwindtrail_get_language_specific_data(
-    const unwindtrail_context *context);
+/// \brief Reads a register of a frame. unwindtrail_try_get_gr() tells a
+/// register that is 0 from one that is not available.
+/// \param context the frame, or null
+/// \param reg a value of ::unwindtrail_x64_register
+/// \return the register; 0 if it is not available
+LIBUNWINDTRAIL_EXPORT uintptr_t
+unwindtrail_get_gr(const unwindtrail_context *context, int reg);
 
-/* Native region start, or Windows runtime-function range start.
- * Zero/NULL means unavailable (including frames without metadata).
- * Not necessarily the beginning of a source function (e.g. split code). */
-UNWINDTRAIL_API uintptr_t unwindtrail_get_region_start(
-    const unwindtrail_context *context);
-UNWINDTRAIL_API void *unwindtrail_find_enclosing_function(void *pc);
+/// \brief Gives the address of the language-specific data of a frame.
+///
+/// On Unix this is the data of the Itanium C++ ABI (LSDA). On Windows it is
+/// the data of the exception handler, in another format. The library neither
+/// reads the data nor calls a handler. The address is valid during the
+/// callback and while the module is loaded.
+/// \param context the frame, or null
+/// \return the address; 0 if there is none or it is not available
+LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
+unwindtrail_get_language_specific_data(const unwindtrail_context *context);
 
-/* GCC SEH extension: image base associated with the function-table entry.
- * Zero when no entry is available or on Unix. Not a generic DWARF
- * text-relative base. Native LLVM implementations can abort for this query. */
-UNWINDTRAIL_API unwindtrail_ptr unwindtrail_get_text_rel_base(
-    const unwindtrail_context *context);
+/// \brief Gives the start of the code region of a frame, as the unwind data
+/// describe it. A function can have several regions.
+/// \param context the frame, or null
+/// \return the address; 0 if it is not available
+LIBUNWINDTRAIL_EXPORT uintptr_t
+unwindtrail_get_region_start(const unwindtrail_context *context);
+
+/// \brief Finds the code region that contains an address.
+/// \param pc the address itself, not a return address
+/// \return the start of the region; null if it is not known
+LIBUNWINDTRAIL_EXPORT void *unwindtrail_find_enclosing_function(void *pc);
+
+/// \brief Gives the base address of the module of a frame on Windows, as GCC
+/// does there. It is not the text-relative base of DWARF.
+/// \param context the frame, or null
+/// \return the address; 0 on Unix or if the frame has no unwind data
+LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
+unwindtrail_get_text_rel_base(const unwindtrail_context *context);
 
 #ifdef __cplusplus
 }
-#endif
 #endif

@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: MIT */
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
 #include <libstacktrail/private/internal.h>
 #include <stdlib.h>
 

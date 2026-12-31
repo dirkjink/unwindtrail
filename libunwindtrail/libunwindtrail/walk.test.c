@@ -1,13 +1,16 @@
-/* SPDX-License-Identifier: MIT */
-#include "check.h"
-#include "walk.h"
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#include <support/check.h>
+#include <libunwindtrail/private/walk.h>
 #include <string.h>
 
 typedef struct fixture {
     const unwindtrail_context *frames;
     size_t count;
     size_t index;
-    ut_step_result terminal;
+    unwindtrail_step_result terminal;
 } fixture;
 
 typedef struct collector {
@@ -17,7 +20,7 @@ typedef struct collector {
     uintptr_t last_sp;
 } collector;
 
-static const ut_limits bounds = {0x1000, 0x9000};
+static const unwindtrail_limits bounds = {0x1000, 0x9000};
 static const uintptr_t initial_sp = 0x1000;
 
 static unwindtrail_context frame(uintptr_t ip, uintptr_t sp)
@@ -36,14 +39,14 @@ static unwindtrail_context frame(uintptr_t ip, uintptr_t sp)
     return result;
 }
 
-static ut_step_result mock_step(void *opaque, unwindtrail_context *output)
+static unwindtrail_step_result mock_step(void *opaque, unwindtrail_context *output)
 {
     fixture *f = opaque;
     if (f->index >= f->count) {
         return f->terminal;
     }
     *output = f->frames[f->index++];
-    return UT_STEP_OK;
+    return UNWINDTRAIL_STEP_OK;
 }
 
 static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque)
@@ -61,24 +64,24 @@ static void test_complete(void)
     unwindtrail_context frames[] = {
         frame(0x301, 0x1010), frame(0x401, 0x1020), frame(0x501, 0x1030)
     };
-    fixture f = {frames, 3, 0, UT_STEP_END};
+    fixture f = {frames, 3, 0, UNWINDTRAIL_STEP_END};
     collector c = {0};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_END_OF_STACK);
     CHECK(c.count == 3 && f.index == 3);
 }
 static void test_stop(void)
 {
     unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
-    fixture f = {frames, 2, 0, UT_STEP_END};
+    fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
     collector c = {0, 1, UNWINDTRAIL_NORMAL_STOP, 0};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_NORMAL_STOP);
     CHECK(c.count == 1 && f.index == 1);
     /* Also preserve END_OF_STACK returned by a libbacktrace-style callback. */
     f.index = 0;
     c = (collector){0, 1, UNWINDTRAIL_END_OF_STACK, 0};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_END_OF_STACK);
     CHECK(f.index == 1);
 }
@@ -89,19 +92,19 @@ static void test_gcc_stop(void)
         UNWINDTRAIL_NORMAL_STOP, UNWINDTRAIL_END_OF_STACK, UNWINDTRAIL_FATAL_PHASE2_ERROR
     };
     for (size_t i = 0; i < sizeof reasons / sizeof reasons[0]; ++i) {
-        fixture f = {frames, 2, 0, UT_STEP_END};
+        fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
         collector c = {0, 1, reasons[i], 0};
-        CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                      UT_CALLBACK_GCC_SEH) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+        CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
+                      UNWINDTRAIL_CALLBACK_GCC_SEH) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
         CHECK(c.count == 1 && f.index == 1);
     }
-    fixture f = {frames, 2, 0, UT_STEP_END};
+    fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
     collector c = {0};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                  UT_CALLBACK_GCC_SEH) == UNWINDTRAIL_END_OF_STACK);
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
+                  UNWINDTRAIL_CALLBACK_GCC_SEH) == UNWINDTRAIL_END_OF_STACK);
     CHECK(c.count == 2);
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                  (ut_callback_policy)99) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
+                  (unwindtrail_callback_policy)99) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 }
 
 static void test_pc_range(void)
@@ -109,19 +112,19 @@ static void test_pc_range(void)
     uintptr_t pc = 0;
     uintptr_t begin = 0;
     uintptr_t end = 0;
-    CHECK(ut_lookup_pc(0x1100, true, &pc) && pc == 0x10ff);
-    CHECK(ut_lookup_pc(0x1100, false, &pc) && pc == 0x1100);
-    CHECK(!ut_lookup_pc(0, false, &pc) && pc == 0);
-    CHECK(!ut_lookup_pc(1, true, &pc) && pc == 0);
-    CHECK(!ut_lookup_pc(0x1100, true, NULL));
-    CHECK(ut_function_range(0x1000, 0x10, 0x100, 0x10ff, &begin, &end));
+    CHECK(unwindtrail_lookup_pc(0x1100, true, &pc) && pc == 0x10ff);
+    CHECK(unwindtrail_lookup_pc(0x1100, false, &pc) && pc == 0x1100);
+    CHECK(!unwindtrail_lookup_pc(0, false, &pc) && pc == 0);
+    CHECK(!unwindtrail_lookup_pc(1, true, &pc) && pc == 0);
+    CHECK(!unwindtrail_lookup_pc(0x1100, true, NULL));
+    CHECK(unwindtrail_function_range(0x1000, 0x10, 0x100, 0x10ff, &begin, &end));
     CHECK(begin == 0x1010 && end == 0x1100);
-    CHECK(!ut_function_range(0x1000, 0x10, 0x100, 0x1100, &begin, &end));
-    CHECK(!ut_function_range(0x1000, 0x10, 0x100, 0x100f, &begin, &end));
-    CHECK(!ut_function_range(0x1000, 0x100, 0x100, 0x1100, &begin, &end));
-    CHECK(!ut_function_range(0x1000, 0x200, 0x100, 0x1100, &begin, &end));
-    CHECK(!ut_function_range(UINTPTR_MAX - 0x10, 1, 0x20, UINTPTR_MAX, &begin, &end));
-    CHECK(!ut_function_range(0x1000, 0x10, 0x100, 0x1010, NULL, &end));
+    CHECK(!unwindtrail_function_range(0x1000, 0x10, 0x100, 0x1100, &begin, &end));
+    CHECK(!unwindtrail_function_range(0x1000, 0x10, 0x100, 0x100f, &begin, &end));
+    CHECK(!unwindtrail_function_range(0x1000, 0x100, 0x100, 0x1100, &begin, &end));
+    CHECK(!unwindtrail_function_range(0x1000, 0x200, 0x100, 0x1100, &begin, &end));
+    CHECK(!unwindtrail_function_range(UINTPTR_MAX - 0x10, 1, 0x20, UINTPTR_MAX, &begin, &end));
+    CHECK(!unwindtrail_function_range(0x1000, 0x10, 0x100, 0x1010, NULL, &end));
 }
 
 typedef struct handler_fixture {
@@ -153,9 +156,9 @@ static void test_handler_data(void)
 static void test_recursion(void)
 {
     unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x301, 0x1020)};
-    fixture f = {frames, 2, 0, UT_STEP_END};
+    fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
     collector c = {0};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_END_OF_STACK);
     CHECK(c.count == 2);
 }
@@ -170,53 +173,53 @@ static void test_bad_frames(void)
         frame(0, 0x1010)      /* invalid OK step */
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
-        fixture f = {&cases[i], 1, 0, UT_STEP_END};
+        fixture f = {&cases[i], 1, 0, UNWINDTRAIL_STEP_END};
         collector c = {0};
-        CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+        CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
               == UNWINDTRAIL_FATAL_PHASE1_ERROR);
         CHECK(c.count == 0);
     }
     /* A backward step after a valid frame is rejected. */
     unwindtrail_context frames[] = {frame(0x301, 0x1020), frame(0x401, 0x1010)};
-    fixture f = {frames, 2, 0, UT_STEP_END};
+    fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
     collector c = {0};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_FATAL_PHASE1_ERROR);
     CHECK(c.count == 1);
 }
 static void test_terminal_and_limits(void)
 {
-    fixture f = {NULL, 0, 0, UT_STEP_ERROR};
+    fixture f = {NULL, 0, 0, UNWINDTRAIL_STEP_ERROR};
     collector c = {0};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-    f.terminal = UT_STEP_END;
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UT_CALLBACK_PROPAGATE)
+    f.terminal = UNWINDTRAIL_STEP_END;
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_END_OF_STACK);
     unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
-    f = (fixture){frames, 2, 0, UT_STEP_END};
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 1, collect, &c, UT_CALLBACK_PROPAGATE)
+    f = (fixture){frames, 2, 0, UNWINDTRAIL_STEP_END};
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 1, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_FATAL_PHASE1_ERROR);
     CHECK(c.count == 1 && f.index == 1);
 }
 static void test_null_and_bounds(void)
 {
-    fixture f = {NULL, 0, 0, UT_STEP_END};
+    fixture f = {NULL, 0, 0, UNWINDTRAIL_STEP_END};
     collector c = {0};
-    CHECK(ut_walk(NULL, &f, initial_sp, bounds, 1, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(NULL, &f, initial_sp, bounds, 1, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 1, NULL, NULL, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 1, NULL, NULL, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-    CHECK(ut_walk(mock_step, &f, 0, bounds, 1, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, 0, bounds, 1, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-    CHECK(ut_walk(mock_step, &f, initial_sp, bounds, 0, collect, &c, UT_CALLBACK_PROPAGATE)
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 0, collect, &c, UNWINDTRAIL_CALLBACK_PROPAGATE)
           == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-    CHECK(!ut_valid_sp((ut_limits){5, 5}, 5));
-    CHECK(ut_valid_sp(bounds, 0x9000));
-    CHECK(!ut_valid_stack_read(bounds, 0x9000, 8));
-    CHECK(ut_valid_stack_read(bounds, 0x8ff8, 8));
-    CHECK(!ut_valid_stack_read(bounds, 0x8ff8, SIZE_MAX));
-    CHECK(!ut_valid_stack_read(bounds, UINTPTR_MAX, 8));
+    CHECK(!unwindtrail_valid_sp((unwindtrail_limits){5, 5}, 5));
+    CHECK(unwindtrail_valid_sp(bounds, 0x9000));
+    CHECK(!unwindtrail_valid_stack_read(bounds, 0x9000, 8));
+    CHECK(unwindtrail_valid_stack_read(bounds, 0x8ff8, 8));
+    CHECK(!unwindtrail_valid_stack_read(bounds, 0x8ff8, SIZE_MAX));
+    CHECK(!unwindtrail_valid_stack_read(bounds, UINTPTR_MAX, 8));
 }
 static void test_accessors(void)
 {
@@ -235,27 +238,33 @@ static void test_accessors(void)
     CHECK(unwindtrail_try_get_gr(&ctx, UNWINDTRAIL_X64_RBX, &value) && value == 0);
     CHECK(!unwindtrail_try_get_gr(&ctx, UNWINDTRAIL_X64_RAX, &value) && value == 0);
     CHECK(!unwindtrail_try_get_gr(&ctx, -1, &value));
-    CHECK(!unwindtrail_try_get_gr(&ctx, UT_REGISTER_COUNT, &value));
+    CHECK(!unwindtrail_try_get_gr(&ctx, UNWINDTRAIL_REGISTER_COUNT, &value));
     CHECK(!unwindtrail_try_get_gr(&ctx, UNWINDTRAIL_X64_RIP, NULL));
     CHECK(!unwindtrail_try_get_gr(NULL, UNWINDTRAIL_X64_RIP, &value));
     CHECK(unwindtrail_get_ip_info(NULL, &before) == 0 && before == 0);
     CHECK(unwindtrail_get_cfa(NULL) == 0 && unwindtrail_get_region_start(NULL) == 0);
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    CHECK(argc == 2);
-    const char *name = argv[1];
-    if (strcmp(name, "complete") == 0) test_complete();
-    else if (strcmp(name, "stop") == 0) test_stop();
-    else if (strcmp(name, "gcc_stop") == 0) test_gcc_stop();
-    else if (strcmp(name, "pc_range") == 0) test_pc_range();
-    else if (strcmp(name, "handler_data") == 0) test_handler_data();
-    else if (strcmp(name, "recursion") == 0) test_recursion();
-    else if (strcmp(name, "bad_frames") == 0) test_bad_frames();
-    else if (strcmp(name, "terminal_limits") == 0) test_terminal_and_limits();
-    else if (strcmp(name, "null_bounds") == 0) test_null_and_bounds();
-    else if (strcmp(name, "accessors") == 0) test_accessors();
-    else CHECK(false);
+    // What is tested: the portable core of a walk: unwindtrail_walk() on
+    //   frames of a mock backend, the checks of addresses and stack ranges,
+    //   and every accessor of a frame.
+    // Success criteria: a program receives every valid frame in order and its
+    //   result comes back by the chosen policy; frames that go back, leave the
+    //   stack, are unaligned or have no address end the walk with an error;
+    //   accessors give zero for what a frame does not hold.
+    // Why it matters: every backend relies on these checks. A missing one reads
+    //   beyond the stack or loops forever on a damaged stack.
+    test_complete();
+    test_stop();
+    test_gcc_stop();
+    test_pc_range();
+    test_handler_data();
+    test_recursion();
+    test_bad_frames();
+    test_terminal_and_limits();
+    test_null_and_bounds();
+    test_accessors();
     return 0;
 }

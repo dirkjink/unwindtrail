@@ -1,33 +1,12 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
 # SPDX-License-Identifier: MIT
-cmake_minimum_required(VERSION 3.28)
-project(stacktrail_unwindtrail_discovery LANGUAGES C)
 
-# Native use: configure against the real installed unwindtrail package.
-# Portable use: link against a clearly identified test-only static archive.
-# The same, patched upstream function must run real compiler/link checks.
-if(DEFINED UNWINDTRAIL_FIXTURE_LIBRARY)
-    if(WIN32)
-        message(FATAL_ERROR "The discovery surrogate is for non-Windows hosts only")
-    endif()
-    include(CMakePackageConfigHelpers)
-    set(package "${CMAKE_CURRENT_BINARY_DIR}/mock-unwindtrail")
-    file(MAKE_DIRECTORY "${package}")
-    file(WRITE "${package}/unwindtrailConfig.cmake"
-"add_library(unwindtrail::unwindtrail STATIC IMPORTED)
-set_target_properties(unwindtrail::unwindtrail PROPERTIES
-  IMPORTED_LOCATION \"${UNWINDTRAIL_FIXTURE_LIBRARY}\"
-  INTERFACE_COMPILE_DEFINITIONS UNWINDTRAIL_STATIC
-  INTERFACE_INCLUDE_DIRECTORIES \"${UNWINDTRAIL_FIXTURE_ROOT}/include\")
-add_library(unwindtrail::itanium INTERFACE IMPORTED)
-set_target_properties(unwindtrail::itanium PROPERTIES
-  INTERFACE_LINK_LIBRARIES unwindtrail::unwindtrail
-  INTERFACE_INCLUDE_DIRECTORIES \"${UNWINDTRAIL_FIXTURE_ROOT}/tests/stacktrail/portable_include\")
-")
-    write_basic_package_version_file("${package}/unwindtrailConfigVersion.cmake"
-        VERSION 0.3.0 COMPATIBILITY SameMinorVersion)
-    set(unwindtrail_DIR "${package}")
-endif()
+cmake_minimum_required(VERSION 3.28...4.4)
+project(stacktrail-discovery LANGUAGES C)
 
+# Configured by a test against the installed libunwindtrail: the patched
+# function of stacktrail must pass its real compiler and linker checks.
 include("${CMAKE_CURRENT_LIST_DIR}/libstacktrail-unwind.cmake")
 set(LIBSTACKTRAIL_USE_UNWINDTRAIL ON CACHE BOOL "" FORCE)
 unset(LIBSTACKTRAIL_HAVE_UNWIND CACHE)

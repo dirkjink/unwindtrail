@@ -1,5 +1,11 @@
-/* SPDX-License-Identifier: MIT */
-#ifndef UNWINDTRAIL_COMPAT_UNWIND_H
-#define UNWINDTRAIL_COMPAT_UNWIND_H
-#include <unwindtrail/itanium_compat.h>
-#endif
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+/// \file
+/// \brief `<unwind.h>` for users of `unwindtrail::itanium`; see
+/// `<libunwindtrail/itanium.h>`.
+
+#include <libunwindtrail/itanium.h>

@@ -1,4 +1,4 @@
-# Stacktrail source integration audit (unwindtrail 0.3.0)
+# Use by stacktrail
 
 This document retains the previous winunwind 0.2.1 source assessment
 against the pinned upstream revision. In 0.3.0 the package is renamed
@@ -7,7 +7,7 @@ are provided on every supported platform. Unix requires a linked native
 Backtrace/GetIP; IPInfo forwards the provider flag when available and
 otherwise returns 0. Thus the shim's link-time IPInfo probe is not a
 guarantee of actual interrupted-PC detection. Use
-UNWINDTRAIL_REQUIRE_IP_INFO=ON when configuring unwindtrail on Unix to
+LIBUNWINDTRAIL_REQUIRE_IP_INFO=ON when configuring unwindtrail on Unix to
 require native IPInfo availability. The native integration cases now run
 on Unix as well as Windows, including actual Linux x86-64 test results.
 The source snapshot itself is byte-identical to the one already audited.
@@ -107,8 +107,9 @@ unwind, c++abi, or c++abi plus pthread. It overwrites CMAKE_REQUIRED_LIBRARIES
 on each iteration; simply linking unwindtrail after creating the target does
 not fix the earlier configure-time checks.
 
-The separate patch under integration/stacktrail/ adds an opt-in
-LIBSTACKTRAIL_USE_UNWINDTRAIL option, finds an **installed** unwindtrail
+The separate patch
+[stacktrail-discovery.patch](https://github.com/dirkjink/unwindtrail/blob/main/docs/stacktrail-discovery.patch) adds an opt-in
+LIBSTACKTRAIL_USE_UNWINDTRAIL option, finds an **installed** libunwindtrail
 package, runs the existing real-link checks with its imported
 unwindtrail::itanium target, requires IPInfo in that mode, respects the
 existing explicit unwind opt-out, and adds a package dependency for
@@ -134,7 +135,7 @@ MSVC support for the whole library, or change user-facing skip behavior.
 ## Regression strategy
 
 The unmodified upstream simple.c, stacktrail.c and stacktrail.h are stored
-under tests/stacktrail/upstream/libstacktrail/ with hashes and the
+under `libunwindtrail/tests/stacktrail/upstream/` with hashes and the
 original BSD-3-Clause license. The two upstream CMake probe files are also
 pinned. Test-only substitute internal headers and allocation/symbolization
 implementations isolate the actual unwind-consuming translation units.
@@ -142,21 +143,20 @@ On MSVC a narrowly scoped test config translates their single
 __attribute__((noinline)) syntax to __declspec(noinline). This does
 not bypass the real Stacktrail platform header in a production build.
 
-- 12 portable contract cases: simple/PC/full × LLVM/GCC SEH callback
-  policy × IPInfo/GetIP. Actual production walk core, getter and shim
-  are used with a deterministic step provider.
-- The existing core.bad_frames case now rejects normal raw IP=1.
-- Two CMake host tests: existing upstream selection suite against the
-  patched detection module; real compile/link probes using a test-only
-  static archive and imported target. No Windows behavior is claimed.
-- Four native cases: real unwindtrail backend + original simple/full
-  sources × LLVM/GCC modes, checking first-frame region, skip 1, early
-  stop and skip exhaustion. Linux x86-64 passed; MSVC/macOS/BSD compilation/run pending.
-- The native CI workflows also configure the detection probe against the
-  genuinely installed unwindtrail static/shared package. Both actual Linux
-  linkages passed; other platforms remain unrun here.
+- `libunwindtrail.stacktrail_contract.test.*` runs the core and
+  `<libunwindtrail/itanium.h>` with a backend that reports fixed frames, in
+  four variants: both ways to read the result of a callback, with and
+  without `_Unwind_GetIPInfo()`.
+- `libunwindtrail.walk.test` rejects a return address of 1.
+- `libunwindtrail-tests.stacktrail` and `.stacktrail-gcc` run the original
+  sources on the real stack: first frame, one frame skipped, early stop,
+  and every frame skipped.
+- `libunwindtrail-tests.stacktrail-selection` runs stacktrail's own test of
+  its CMake module on the patched module.
+- `libunwindtrail-tests.stacktrail-discovery` lets the patched module find
+  the installed package. It runs only against an installation.
 
 The original snapshot's sources retain their original license. The
 test-only copy of the changed CMake probe is likewise BSD-3-Clause.
-unwindtrail's production sources remain under MIT. See VALIDATION.md for
+unwindtrail's production sources remain under MIT. See [validation](validation.md) for
 executed test results and outstanding native validation.

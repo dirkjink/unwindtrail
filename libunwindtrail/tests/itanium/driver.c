@@ -1,15 +1,14 @@
-/* SPDX-License-Identifier: MIT */
-#include "check.h"
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#include <support/check.h>
+#include <libunwindtrail/details/platform_config.h>
 #include <unwind.h>
 
-#if defined(_MSC_VER)
-# define UT_STATIC_ASSERT _Static_assert
-#else
-# define UT_STATIC_ASSERT static_assert
-#endif
-UT_STATIC_ASSERT(sizeof(_Unwind_Ptr) == 8, "pointer width on x64");
-UT_STATIC_ASSERT(sizeof(_Unwind_Word) == 8, "word width on x64");
-UT_STATIC_ASSERT(_URC_FATAL_PHASE1_ERROR == 3 && _URC_END_OF_STACK == 5,
+_Static_assert(sizeof(_Unwind_Ptr) == 8, "pointer width on x64");
+_Static_assert(sizeof(_Unwind_Word) == 8, "word width on x64");
+_Static_assert(_URC_FATAL_PHASE1_ERROR == 3 && _URC_END_OF_STACK == 5,
                "ABI reason codes");
 
 static _Unwind_Reason_Code stop(struct _Unwind_Context *context, void *data)
@@ -28,16 +27,16 @@ static _Unwind_Reason_Code stop(struct _Unwind_Context *context, void *data)
     CHECK(get_region(context) == unwindtrail_get_region_start(context));
     CHECK(ip);
     CHECK(sp == unwindtrail_get_cfa(context));
-#if defined(_WIN32)
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS)
     CHECK(get_gr(context, UNWINDTRAIL_X64_RSP) == sp);
 #else
     /* Native CFA is not necessarily the architectural SP. */
     CHECK(get_gr(context, UNWINDTRAIL_X64_RSP) == 0);
 #endif
-#if defined(UNWINDTRAIL_COMPAT_GCC_SEH)
+#if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
     void *(*get_lsda)(struct _Unwind_Context *) = _Unwind_GetLanguageSpecificData;
     void *lsda = get_lsda(context);
-#if defined(_WIN32)
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS)
     CHECK(_Unwind_GetTextRelBase(context) == unwindtrail_get_text_rel_base(context));
     CHECK(_Unwind_GetDataRelBase(context) == 0);
 #endif
@@ -52,10 +51,18 @@ static _Unwind_Reason_Code stop(struct _Unwind_Context *context, void *data)
 
 int main(void)
 {
+    // What is tested: the names of <unwind.h> through unwindtrail::itanium,
+    //   with the types that LLVM and, with LIBUNWINDTRAIL_ITANIUM_GCC_SEH, GCC on
+    //   Windows declare.
+    // Success criteria: function pointers of the documented types accept every
+    //   function, the values equal those of the library's own functions, and a
+    //   stopped walk returns what the chosen compiler documents.
+    // Why it matters: programs written for <unwind.h> must compile unchanged;
+    //   a different type or result breaks them.
     unsigned count = 0;
     _Unwind_Trace_Fn fn = stop;
     enum _Unwind_Reason_Code result = _Unwind_Backtrace(fn, &count);
-#if defined(UNWINDTRAIL_COMPAT_GCC_SEH)
+#if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
     CHECK(result == _URC_FATAL_PHASE1_ERROR);
 #else
     CHECK(result == _URC_NORMAL_STOP);

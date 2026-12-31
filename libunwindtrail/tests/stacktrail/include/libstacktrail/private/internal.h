@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: MIT */
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <libstacktrail/stacktrail.h>
 

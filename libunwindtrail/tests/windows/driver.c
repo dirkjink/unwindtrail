@@ -1,6 +1,9 @@
-/* SPDX-License-Identifier: MIT */
-#include "check.h"
-#include "test_fixture.h"
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#include <support/check.h>
+#include <windows/fixture.h>
 #include <unwind.h>
 #include <Windows.h>
 #include <string.h>
@@ -204,9 +207,9 @@ static int capture_fixture(void *data)
 static void test_dll(void)
 {
     trace t = {0};
-    t.fixture_module = GetModuleHandleW(L"unwindtrail_test_fixture.dll");
+    t.fixture_module = GetModuleHandleW(L"libunwindtrail-tests-fixture.dll");
     CHECK(t.fixture_module != NULL);
-    CHECK(ut_fixture_invoke(capture_fixture, &t) == _URC_END_OF_STACK);
+    CHECK(fixture_invoke(capture_fixture, &t) == _URC_END_OF_STACK);
     CHECK(t.saw_fixture);
 }
 
@@ -230,18 +233,24 @@ static void compare_reference(void)
     CHECK(found);
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    CHECK(argc == 2);
-    const char *name = argv[1];
-    if (strcmp(name, "basic") == 0) test_basic();
-    else if (strcmp(name, "callbacks") == 0) test_callbacks();
-    else if (strcmp(name, "recursion") == 0) test_recursion();
-    else if (strcmp(name, "threads") == 0) test_threads();
-    else if (strcmp(name, "reentrant") == 0) test_reentrant();
-    else if (strcmp(name, "callback_exception") == 0) test_callback_exception();
-    else if (strcmp(name, "dll") == 0) test_dll();
-    else if (strcmp(name, "reference") == 0) compare_reference();
-    else CHECK(false);
+    // What is tested: backtraces on the real stack of Windows: the first
+    //   frame, results of the callback, recursion, threads, a walk within a
+    //   callback, an exception from a callback, a frame in a DLL, and the
+    //   comparison with CaptureStackBackTrace().
+    // Success criteria: the first frame is the caller of the library, frames
+    //   rise on the stack, the exception reaches the test, and both ways to
+    //   capture the stack share their outer frames.
+    // Why it matters: the library drives the unwind functions of Windows
+    //   itself; a mistake there shows only on a real stack.
+    test_basic();
+    test_callbacks();
+    test_recursion();
+    test_threads();
+    test_reentrant();
+    test_callback_exception();
+    test_dll();
+    compare_reference();
     return 0;
 }

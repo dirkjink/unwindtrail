@@ -1,57 +1,60 @@
-/* SPDX-License-Identifier: MIT */
-#include "walk.h"
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
 
-static unwindtrail_reason_code ut_map_callback(unwindtrail_reason_code reason,
-                                              ut_callback_policy policy)
+#include <libunwindtrail/private/walk.h>
+
+static unwindtrail_reason_code map_callback(unwindtrail_reason_code reason,
+                                              unwindtrail_callback_policy policy)
 {
-    return policy == UT_CALLBACK_GCC_SEH
+    return policy == UNWINDTRAIL_CALLBACK_GCC_SEH
         ? UNWINDTRAIL_FATAL_PHASE1_ERROR : reason;
 }
 
-static bool ut_push_stop(ut_push_state *state, unwindtrail_reason_code reason)
+static bool push_stop(unwindtrail_push_state *state, unwindtrail_reason_code reason)
 {
     state->stopped = true;
     state->result = reason;
     return false;
 }
 
-bool ut_push_frame(ut_push_state *state, unwindtrail_context *frame)
+bool unwindtrail_push_frame(unwindtrail_push_state *state, unwindtrail_context *frame)
 {
     if (!state || state->stopped) {
         return false;
     }
     if (!frame || !state->callback || state->limit == 0 ||
-        (state->policy != UT_CALLBACK_PROPAGATE &&
-         state->policy != UT_CALLBACK_GCC_SEH)) {
-        return ut_push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
+        (state->policy != UNWINDTRAIL_CALLBACK_PROPAGATE &&
+         state->policy != UNWINDTRAIL_CALLBACK_GCC_SEH)) {
+        return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
     }
     /* Some native implementations call back once more at IP=0. */
     if (frame->ip == 0) {
-        return ut_push_stop(state, UNWINDTRAIL_END_OF_STACK);
+        return push_stop(state, UNWINDTRAIL_END_OF_STACK);
     }
     uintptr_t lookup = 0;
-    if (!ut_lookup_pc(frame->ip, !frame->ip_before_instruction, &lookup)) {
-        return ut_push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
+    if (!unwindtrail_lookup_pc(frame->ip, !frame->ip_before_instruction, &lookup)) {
+        return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
     }
     if (state->skip != 0) {
         --state->skip;
         return true;
     }
     if (state->delivered == state->limit) {
-        return ut_push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
+        return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
     }
     ++state->delivered;
     const unwindtrail_reason_code reason = state->callback(frame, state->data);
     if (reason != UNWINDTRAIL_NO_REASON) {
-        return ut_push_stop(state, ut_map_callback(reason, state->policy));
+        return push_stop(state, map_callback(reason, state->policy));
     }
     if (state->delivered == state->limit) {
-        return ut_push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
+        return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
     }
     return true;
 }
 
-unwindtrail_reason_code ut_push_finish(const ut_push_state *state,
+unwindtrail_reason_code unwindtrail_push_finish(const unwindtrail_push_state *state,
                                       bool native_end)
 {
     if (!state) {
@@ -63,7 +66,7 @@ unwindtrail_reason_code ut_push_finish(const ut_push_state *state,
     return native_end ? UNWINDTRAIL_END_OF_STACK : UNWINDTRAIL_FATAL_PHASE1_ERROR;
 }
 
-bool ut_lookup_pc(uintptr_t ip, bool return_address, uintptr_t *pc)
+bool unwindtrail_lookup_pc(uintptr_t ip, bool return_address, uintptr_t *pc)
 {
     if (!pc) {
         return false;
@@ -76,7 +79,7 @@ bool ut_lookup_pc(uintptr_t ip, bool return_address, uintptr_t *pc)
     return true;
 }
 
-bool ut_function_range(uintptr_t base, uint32_t begin_rva, uint32_t end_rva,
+bool unwindtrail_function_range(uintptr_t base, uint32_t begin_rva, uint32_t end_rva,
                        uintptr_t lookup_pc, uintptr_t *begin, uintptr_t *end)
 {
     if (!begin || !end || begin_rva >= end_rva ||
@@ -93,45 +96,45 @@ bool ut_function_range(uintptr_t base, uint32_t begin_rva, uint32_t end_rva,
     return true;
 }
 
-bool ut_valid_sp(ut_limits limits, uintptr_t sp)
+bool unwindtrail_valid_sp(unwindtrail_limits limits, uintptr_t sp)
 {
     return limits.low < limits.high && sp >= limits.low &&
            sp <= limits.high && (sp % sizeof(uintptr_t)) == 0;
 }
 
-bool ut_valid_stack_read(ut_limits limits, uintptr_t address, size_t size)
+bool unwindtrail_valid_stack_read(unwindtrail_limits limits, uintptr_t address, size_t size)
 {
-    return ut_valid_sp(limits, address) &&
+    return unwindtrail_valid_sp(limits, address) &&
            size <= limits.high - address;
 }
 
-unwindtrail_reason_code ut_walk(
-    ut_step_fn step, void *state, uintptr_t initial_sp, ut_limits limits,
+unwindtrail_reason_code unwindtrail_walk(
+    unwindtrail_step_fn step, void *state, uintptr_t initial_sp, unwindtrail_limits limits,
     size_t max_frames, unwindtrail_trace_fn callback, void *data,
-    ut_callback_policy policy)
+    unwindtrail_callback_policy policy)
 {
     if (!step || !callback || max_frames == 0 ||
-        !ut_valid_sp(limits, initial_sp) ||
-        (policy != UT_CALLBACK_PROPAGATE && policy != UT_CALLBACK_GCC_SEH)) {
+        !unwindtrail_valid_sp(limits, initial_sp) ||
+        (policy != UNWINDTRAIL_CALLBACK_PROPAGATE && policy != UNWINDTRAIL_CALLBACK_GCC_SEH)) {
         return UNWINDTRAIL_FATAL_PHASE1_ERROR;
     }
     uintptr_t previous_sp = initial_sp;
     for (size_t i = 0; i < max_frames; ++i) {
         unwindtrail_context frame = {0};
-        const ut_step_result result = step(state, &frame);
-        if (result == UT_STEP_END) {
+        const unwindtrail_step_result result = step(state, &frame);
+        if (result == UNWINDTRAIL_STEP_END) {
             return UNWINDTRAIL_END_OF_STACK;
         }
         uintptr_t attributed_pc = 0;
-        if (result != UT_STEP_OK ||
-            !ut_lookup_pc(frame.ip, !frame.ip_before_instruction, &attributed_pc) ||
-            !ut_valid_sp(limits, frame.sp) || frame.sp <= previous_sp) {
+        if (result != UNWINDTRAIL_STEP_OK ||
+            !unwindtrail_lookup_pc(frame.ip, !frame.ip_before_instruction, &attributed_pc) ||
+            !unwindtrail_valid_sp(limits, frame.sp) || frame.sp <= previous_sp) {
             return UNWINDTRAIL_FATAL_PHASE1_ERROR;
         }
         previous_sp = frame.sp;
         const unwindtrail_reason_code reason = callback(&frame, data);
         if (reason != UNWINDTRAIL_NO_REASON) {
-            return ut_map_callback(reason, policy);
+            return map_callback(reason, policy);
         }
     }
     /* A hard ceiling bounds work even if corrupted data keeps progressing.
@@ -165,7 +168,7 @@ bool unwindtrail_try_get_gr(const unwindtrail_context *context, int reg,
         return false;
     }
     *value = 0;
-    if (!context || reg < 0 || reg >= UT_REGISTER_COUNT ||
+    if (!context || reg < 0 || reg >= UNWINDTRAIL_REGISTER_COUNT ||
         !(context->valid_registers & (UINT32_C(1) << (unsigned)reg))) {
         return false;
     }

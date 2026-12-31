@@ -1,6 +1,9 @@
-/* SPDX-License-Identifier: MIT */
-#ifndef UNWINDTRAIL_TEST_CHECK_H
-#define UNWINDTRAIL_TEST_CHECK_H
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -11,4 +14,3 @@
         exit(EXIT_FAILURE); \
     } \
 } while (0)
-#endif

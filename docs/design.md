@@ -4,8 +4,8 @@
 
 The prefixed API exposes a borrowed context per frame. `walk.c` owns the
 platform-independent progression, callback, bounds and frame-limit logic.
-The native `win_x64.c` contains all Windows-specific operations.
-The `unix_unwind.c` backend uses the actual platform unwind runtime and
+The directory `windows/` contains all Windows-specific operations.
+The backend in `unix/` uses the actual platform unwind runtime and
 shares validation, callback-result policy and accessors with the core. The
 optional shim uses macros and inline read-only adapters, deliberately
 avoiding exported reserved names and the MSVC exception machinery.
@@ -102,5 +102,5 @@ or foreign exception runtime is implemented. No fake success stubs are
 provided. The GCC source-mode data-relative-base query deliberately
 returns the same absence value as GCC's SEH backend; it is not exposed
 as a working data-relative decoder. The Windows handler data is not an
-Itanium LSDA and must never be treated as one. See [ABI audit](ABI-AUDIT.md)
+Itanium LSDA and must never be treated as one. See [ABI audit](abi-audit.md)
 for the function-by-function scope, deviations, and source references.

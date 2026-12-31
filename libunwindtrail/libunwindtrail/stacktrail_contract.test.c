@@ -1,6 +1,9 @@
-/* SPDX-License-Identifier: MIT */
-#include "check.h"
-#include "walk.h"
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#include <support/check.h>
+#include <libunwindtrail/private/walk.h>
 #include <libstacktrail/private/internal.h>
 #include <limits.h>
 #include <string.h>
@@ -29,51 +32,51 @@ static const input_frame zero[] = {
 };
 
 static const input_frame *inputs;
-static size_t input_count, index, attempts;
-static ut_step_result terminal;
+static size_t input_count, next_input, attempts;
+static unwindtrail_step_result terminal;
 static unwindtrail_reason_code last_reason;
 
-static void reset(const input_frame *frames, size_t count, ut_step_result end)
+static void reset(const input_frame *frames, size_t count, unwindtrail_step_result end)
 {
     inputs = frames;
     input_count = count;
-    index = attempts = 0;
+    next_input = attempts = 0;
     terminal = end;
     last_reason = UNWINDTRAIL_NO_REASON;
 }
 
 #define RESET(frames, end) reset(frames, sizeof(frames) / sizeof((frames)[0]), end)
 
-static ut_step_result step(void *opaque, unwindtrail_context *out)
+static unwindtrail_step_result step(void *opaque, unwindtrail_context *out)
 {
     (void)opaque;
     ++attempts;
-    if (index == input_count) {
+    if (next_input == input_count) {
         return terminal;
     }
-    const input_frame *current = &inputs[index++];
+    const input_frame *current = &inputs[next_input++];
     out->ip = current->ip;
     out->ip_before_instruction = current->before;
-    out->sp = (uintptr_t)0x1000 + index * sizeof(uintptr_t);
-    return UT_STEP_OK;
+    out->sp = (uintptr_t)0x1000 + next_input * sizeof(uintptr_t);
+    return UNWINDTRAIL_STEP_OK;
 }
 
 static unwindtrail_reason_code capture(unwindtrail_trace_fn callback, void *data,
-                                     ut_callback_policy policy)
+                                     unwindtrail_callback_policy policy)
 {
-    last_reason = ut_walk(step, NULL, 0x1000, (ut_limits){0x1000, 0x2000},
-                          UT_MAX_FRAMES, callback, data, policy);
+    last_reason = unwindtrail_walk(step, NULL, 0x1000, (unwindtrail_limits){0x1000, 0x2000},
+                          UNWINDTRAIL_MAX_FRAMES, callback, data, policy);
     return last_reason;
 }
 
 unwindtrail_reason_code unwindtrail_backtrace(unwindtrail_trace_fn cb, void *data)
 {
-    return capture(cb, data, UT_CALLBACK_PROPAGATE);
+    return capture(cb, data, UNWINDTRAIL_CALLBACK_PROPAGATE);
 }
 
 unwindtrail_reason_code unwindtrail_backtrace_gcc(unwindtrail_trace_fn cb, void *data)
 {
-    return capture(cb, data, UT_CALLBACK_GCC_SEH);
+    return capture(cb, data, UNWINDTRAIL_CALLBACK_GCC_SEH);
 }
 
 typedef struct result {
@@ -112,7 +115,7 @@ static void error(void *opaque, const char *message, int code)
 
 static void check_stop(void)
 {
-#if defined(UNWINDTRAIL_COMPAT_GCC_SEH)
+#if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
     CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 #else
     CHECK(last_reason == UNWINDTRAIL_END_OF_STACK);
@@ -121,30 +124,30 @@ static void check_stop(void)
 
 static void test_simple(void)
 {
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     result r = {0};
     CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
     CHECK(r.count == 3 && r.errors == 0);
     CHECK(r.pc[0] == 0x200 && r.pc[1] == 0x300 && r.pc[2] == 0x300);
     CHECK(last_reason == UNWINDTRAIL_END_OF_STACK && attempts == 5);
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_simple(NULL, 1, receive, error, &r) == 0);
     CHECK(r.count == 2 && r.pc[0] == 0x300 && r.pc[1] == 0x300);
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_simple(NULL, -1, receive, error, &r) == 0);
     CHECK(r.count == 4 && r.pc[0] == 0x100);
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     r = (result){.stop_at = 1, .stop_value = -17};
     CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == -17);
     CHECK(r.count == 1 && attempts == 2 && r.errors == 0);
     check_stop();
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_simple(NULL, INT_MAX, receive, error, &r) == 0);
     CHECK(r.count == 0 && r.errors == 1 && r.error_code == 0);
@@ -152,27 +155,27 @@ static void test_simple(void)
 
 static void test_ip(void)
 {
-    RESET(interrupted, UT_STEP_END);
+    RESET(interrupted, UNWINDTRAIL_STEP_END);
     result r = {0};
     CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
     CHECK(r.count == 2 && r.pc[1] == 0x300);
-#if defined(UT_TEST_GETIPINFO)
+#if defined(TEST_GETIPINFO)
     CHECK(r.pc[0] == 0x201); /* interrupted PC must not be decremented */
 #else
     CHECK(r.pc[0] == 0x200); /* upstream fallback cannot distinguish it */
 #endif
-    RESET(invalid, UT_STEP_END);
+    RESET(invalid, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
     CHECK(r.count == 0 && r.errors == 1 && attempts == 2);
     CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 
-    RESET(zero, UT_STEP_END);
+    RESET(zero, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
     CHECK(r.count == 0 && r.errors == 1 && attempts == 2);
 
-    RESET(normal, UT_STEP_ERROR);
+    RESET(normal, UNWINDTRAIL_STEP_ERROR);
     r = (result){0};
     CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
     /* Upstream ignores the backend's final error when frames exist. */
@@ -183,49 +186,49 @@ static void test_full(void)
 {
     struct stacktrail_state state = {0};
     result r = {0};
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     CHECK(stacktrail_full(&state, 0, receive_full, error, &r) == 0);
     CHECK(r.count == 3 && r.pc[0] == 0x200 && r.pc[2] == 0x300);
     CHECK(r.errors == 0 && state.symbol_calls == 0);
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     r = (result){.stop_at = 1, .stop_value = 23};
     CHECK(stacktrail_full(&state, 1, receive_full, error, &r) == 23);
     CHECK(r.count == 1 && r.pc[0] == 0x300 && attempts == 3);
     check_stop();
 
-    RESET(interrupted, UT_STEP_END);
+    RESET(interrupted, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_full(&state, 0, receive_full, error, &r) == 0);
-#if defined(UT_TEST_GETIPINFO)
+#if defined(TEST_GETIPINFO)
     CHECK(r.pc[0] == 0x201);
 #else
     CHECK(r.pc[0] == 0x200);
 #endif
 
-    RESET(invalid, UT_STEP_END);
+    RESET(invalid, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_full(&state, 0, receive_full, error, &r) == 0);
     CHECK(r.count == 0 && r.errors == 1 && attempts == 2);
     CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 
-    RESET(zero, UT_STEP_END);
+    RESET(zero, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_full(&state, 0, receive_full, error, &r) == 0);
     CHECK(r.count == 0 && r.errors == 1 && attempts == 2);
 
-    RESET(normal, UT_STEP_ERROR);
+    RESET(normal, UNWINDTRAIL_STEP_ERROR);
     r = (result){0};
     CHECK(stacktrail_full(&state, 0, receive_full, error, &r) == 0);
     CHECK(r.count == 3 && r.errors == 0);
     CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     r = (result){0};
     CHECK(stacktrail_full(&state, INT_MAX, receive_full, error, &r) == 0);
     CHECK(r.count == 0 && r.errors == 1);
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     state.allocation_available = 1;
     state.inline_pc = 0x200;
     r = (result){.stop_at = 1, .stop_value = 9};
@@ -236,26 +239,33 @@ static void test_full(void)
     CHECK(state.symbol_calls == 1 && r.errors == 0);
     check_stop();
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     state.inline_pc = 0;
     state.missing_pc = 0x200;
     r = (result){0};
     CHECK(stacktrail_full(&state, 1, receive_full, error, &r) == 0);
     CHECK(r.count == 2 && r.pc[0] == 0x300 && r.errors == 0);
 
-    RESET(normal, UT_STEP_END);
+    RESET(normal, UNWINDTRAIL_STEP_END);
     state.file_only = 1;
     r = (result){0};
     CHECK(stacktrail_full(&state, 0, receive_full, error, &r) == 0);
     CHECK(r.count == 0 && r.errors == 1 && attempts == 0);
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    CHECK(argc == 2);
-    if (!strcmp(argv[1], "simple")) test_simple();
-    else if (!strcmp(argv[1], "ip")) test_ip();
-    else if (!strcmp(argv[1], "full")) test_full();
-    else CHECK(false);
+    // What is tested: the unchanged stacktrail_simple() and stacktrail_full()
+    //   of stacktrail on the core of this library, through <unwind.h>, with a
+    //   backend that reports fixed frames.
+    // Success criteria: stacktrail reports the expected addresses, skips the
+    //   expected number of frames, returns the result of its callback, and
+    //   reports an error where no frame could be read.
+    // Why it matters: stacktrail relies on details of <unwind.h>: when the
+    //   address is before the instruction, and what a stopped walk returns. This
+    //   library promises to match them.
+    test_simple();
+    test_ip();
+    test_full();
     return 0;
 }

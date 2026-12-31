@@ -1,5 +1,8 @@
-/* SPDX-License-Identifier: MIT */
-#include "unix_test_support.h"
+// SPDX-FileCopyrightText: 2026 unwindtrail contributors
+//
+// SPDX-License-Identifier: MIT
+
+#include <support/unix_regions.h>
 #include <pthread.h>
 #include <stddef.h>
 
@@ -58,7 +61,7 @@ static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque)
 
 typedef unwindtrail_reason_code (*capture_fn)(trace *);
 __attribute__((noinline))
-unwindtrail_reason_code ut_unix_capture_site(trace *r)
+unwindtrail_reason_code capture_site(trace *r)
 {
     volatile unwindtrail_reason_code ret = r->gcc
         ? unwindtrail_backtrace_gcc(collect, r)
@@ -67,29 +70,29 @@ unwindtrail_reason_code ut_unix_capture_site(trace *r)
 }
 
 __attribute__((noinline))
-unwindtrail_reason_code ut_unix_capture_outer(trace *r)
+unwindtrail_reason_code capture_outer(trace *r)
 {
-    volatile unwindtrail_reason_code ret = ut_unix_capture_site(r);
+    volatile unwindtrail_reason_code ret = capture_site(r);
     return ret;
 }
 
 static void test_basic(void)
 {
     trace r = {.stop_at = 2, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
-    CHECK(ut_unix_capture_outer(&r) == UNWINDTRAIL_NORMAL_STOP);
+    CHECK(capture_outer(&r) == UNWINDTRAIL_NORMAL_STOP);
     CHECK(r.count == 2);
-    const uintptr_t a = ut_test_region(UT_TEST_ADDRESS(capture_fn, ut_unix_capture_site));
-    const uintptr_t b = ut_test_region(UT_TEST_ADDRESS(capture_fn, ut_unix_capture_outer));
+    const uintptr_t a = test_region(TEST_FUNCTION_ADDRESS(capture_fn, capture_site));
+    const uintptr_t b = test_region(TEST_FUNCTION_ADDRESS(capture_fn, capture_outer));
     CHECK(a && b && a != b);
-    const uintptr_t entry = UT_TEST_ADDRESS(capture_fn, ut_unix_capture_site);
+    const uintptr_t entry = TEST_FUNCTION_ADDRESS(capture_fn, capture_site);
     if (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) {
         CHECK((uintptr_t)unwindtrail_find_enclosing_function((void *)entry) == entry);
         CHECK((uintptr_t)unwindtrail_find_enclosing_function((void *)(entry + 1)) == entry);
     } else {
         CHECK(unwindtrail_find_enclosing_function((void *)entry) == NULL);
     }
-    CHECK(ut_test_region(r.lookup[0]) == a);
-    CHECK(ut_test_region(r.lookup[1]) == b);
+    CHECK(test_region(r.lookup[0]) == a);
+    CHECK(test_region(r.lookup[1]) == b);
     const uint32_t caps = unwindtrail_get_capabilities();
     if (caps & UNWINDTRAIL_CAP_REGION_START) {
         CHECK(r.region[0] == a && r.region[1] == b);
@@ -99,12 +102,12 @@ static void test_basic(void)
     }
 
     r = (trace){.stop_at = 2, .stop_reason = UNWINDTRAIL_NORMAL_STOP, .gcc = true};
-    CHECK(ut_unix_capture_outer(&r) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-    CHECK(r.count == 2 && ut_test_region(r.lookup[0]) == a &&
-          ut_test_region(r.lookup[1]) == b);
+    CHECK(capture_outer(&r) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+    CHECK(r.count == 2 && test_region(r.lookup[0]) == a &&
+          test_region(r.lookup[1]) == b);
 
     r = (trace){.stop_reason = UNWINDTRAIL_NORMAL_STOP};
-    CHECK(ut_unix_capture_outer(&r) == UNWINDTRAIL_END_OF_STACK);
+    CHECK(capture_outer(&r) == UNWINDTRAIL_END_OF_STACK);
     CHECK(r.count >= 2 && r.count < CAPACITY);
     CHECK(unwindtrail_find_enclosing_function(NULL) == NULL);
     CHECK(unwindtrail_backtrace(NULL, NULL) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
@@ -118,9 +121,9 @@ static void test_callbacks(void)
     };
     for (size_t i = 0; i < sizeof reasons / sizeof reasons[0]; ++i) {
         trace r = {.stop_at = 1, .stop_reason = reasons[i]};
-        CHECK(ut_unix_capture_site(&r) == reasons[i] && r.count == 1);
+        CHECK(capture_site(&r) == reasons[i] && r.count == 1);
         r = (trace){.stop_at = 1, .stop_reason = reasons[i], .gcc = true};
-        CHECK(ut_unix_capture_site(&r) == UNWINDTRAIL_FATAL_PHASE1_ERROR && r.count == 1);
+        CHECK(capture_site(&r) == UNWINDTRAIL_FATAL_PHASE1_ERROR && r.count == 1);
     }
 }
 
@@ -128,7 +131,7 @@ __attribute__((noinline))
 static unsigned recursive(unsigned depth, trace *r)
 {
     if (!depth) {
-        CHECK(ut_unix_capture_site(r) == UNWINDTRAIL_NORMAL_STOP);
+        CHECK(capture_site(r) == UNWINDTRAIL_NORMAL_STOP);
         return 0;
     }
     volatile unsigned result = recursive(depth - 1, r);
@@ -155,7 +158,7 @@ static unwindtrail_reason_code nested(unwindtrail_context *ctx, void *opaque)
     const uintptr_t cfa = unwindtrail_get_cfa(ctx);
     const uintptr_t data = unwindtrail_get_language_specific_data(ctx);
     trace inner = {.stop_at = 2, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
-    CHECK(ut_unix_capture_site(&inner) == UNWINDTRAIL_NORMAL_STOP && inner.count == 2);
+    CHECK(capture_site(&inner) == UNWINDTRAIL_NORMAL_STOP && inner.count == 2);
     CHECK(unwindtrail_get_ip(ctx) == ip && unwindtrail_get_cfa(ctx) == cfa);
     CHECK(unwindtrail_get_language_specific_data(ctx) == data);
     ++*count;
@@ -174,7 +177,7 @@ static void *thread_entry(void *arg)
     (void)arg;
     for (unsigned i = 0; i < 32; ++i) {
         trace r = {.stop_at = 2, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
-        CHECK(ut_unix_capture_site(&r) == UNWINDTRAIL_NORMAL_STOP && r.count == 2);
+        CHECK(capture_site(&r) == UNWINDTRAIL_NORMAL_STOP && r.count == 2);
     }
     return NULL;
 }
@@ -192,21 +195,21 @@ static void test_threads(void)
 
 typedef int (*fixture_cb)(void *);
 typedef int (*fixture_fn)(fixture_cb, void *);
-extern int ut_unix_fixture_invoke(fixture_cb, void *);
+extern int fixture_invoke(fixture_cb, void *);
 
 __attribute__((noinline))
 static int capture_fixture(void *data)
 {
-    volatile int ret = (int)ut_unix_capture_site(data);
+    volatile int ret = (int)capture_site(data);
     return ret;
 }
 
 static void test_dso(void)
 {
     trace r = {.stop_at = 4, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
-    CHECK(ut_unix_fixture_invoke(capture_fixture, &r) == UNWINDTRAIL_NORMAL_STOP);
+    CHECK(fixture_invoke(capture_fixture, &r) == UNWINDTRAIL_NORMAL_STOP);
     Dl_info dso = {0};
-    CHECK(dladdr((void *)UT_TEST_ADDRESS(fixture_fn, ut_unix_fixture_invoke), &dso));
+    CHECK(dladdr((void *)TEST_FUNCTION_ADDRESS(fixture_fn, fixture_invoke), &dso));
     bool seen = false;
     for (size_t i = 0; i < r.count; ++i) {
         Dl_info info = {0};
@@ -217,15 +220,22 @@ static void test_dso(void)
     CHECK(seen);
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    CHECK(argc == 2);
-    if (!strcmp(argv[1], "basic")) test_basic();
-    else if (!strcmp(argv[1], "callbacks")) test_callbacks();
-    else if (!strcmp(argv[1], "recursion")) test_recursion();
-    else if (!strcmp(argv[1], "reentrant")) test_reentrant();
-    else if (!strcmp(argv[1], "threads")) test_threads();
-    else if (!strcmp(argv[1], "dso")) test_dso();
-    else CHECK(false);
+    // What is tested: backtraces with the real unwinder of the system: the
+    //   first frame, results of the callback, recursion, a walk within a
+    //   callback, several threads, and a frame in a shared library.
+    // Success criteria: the first frame is the caller of the library, each
+    //   function appears where the test called it, and every query agrees with
+    //   the capability bits.
+    // Why it matters: unwinders differ between systems and compilers; only a
+    //   real stack shows that the first frame and the optional queries are
+    //   right.
+    test_basic();
+    test_callbacks();
+    test_recursion();
+    test_reentrant();
+    test_threads();
+    test_dso();
     return 0;
 }

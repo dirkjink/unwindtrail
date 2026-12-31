@@ -1,6 +1,6 @@
-# ABI audit: unwindtrail 0.3.0
+# ABI audit
 
-## Unix extension in 0.3.0
+## Unix (since 0.3.0)
 
 The historical Windows-specific audit below applies to winunwind 0.2.0;
 its native backend is retained. The Unix backend uses the actual native
@@ -20,8 +20,8 @@ native providers may differ. The exact-PC API calibrates against the
 selected runtime at configure time; cross builds without a known mode
 report absence instead of assuming vendor semantics. The full exception,
 context mutation and registration interfaces remain out of scope. See
-[README](../README.md) for the current function inventory and
-[validation](VALIDATION.md) for executed tests.
+[README](https://github.com/dirkjink/unwindtrail#readme) for the current function inventory and
+[validation](validation.md) for executed tests.
 
 ## Historical Windows audit: winunwind 0.2.0
 
@@ -85,6 +85,10 @@ The GCC mode is not a binary shim or a complete behavior clone.
 
 ## Findings and resolutions
 
+The tests are named as they were then. `core.*` is now in
+`walk.test.c`, `native_step.*` in `windows/step.test.c`, `native.*` in
+`tests/windows/`, and `native.compat_*` in `tests/itanium/`.
+
 | Finding in 0.1.0 | Resolution / test |
 |---|---|
 | LSDA query absent | Lazy query on current cursor copy; separately request E/U handler data, require non-null handler and data; portable handler_data and native_step.metadata |
@@ -133,11 +137,11 @@ The GCC mode is not a binary shim or a complete behavior clone.
   invocation, stack mutation, remote unwind, Windows x86/ARM64 support, or symbol
   resolution. Stacktrail integration against its actual current source
   is still outstanding for the complete MSVC build. See
-  [Stacktrail integration audit](STACKTRAIL-INTEGRATION.md) for the subsequent
+  [Stacktrail integration audit](stacktrail.md) for the subsequent
   source review and isolated consumer regression tests in 0.2.1.
 
 ## Verification
 
-See [validation](VALIDATION.md) for what was actually executed and the
+See [validation](validation.md) for what was actually executed and the
 native tests awaiting MSVC 17.14. Source-level review and portable unit
 tests are not substitutes for compiling and running on Windows.

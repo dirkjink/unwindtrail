@@ -8,7 +8,7 @@ index 1210935..d6d97c5 100644
  # Public dependencies of libstacktrail go here, e.g. find_dependency(fmt 10).
 +# An installed static libstacktrail carries its private link dependency.
 +if("@libstacktrail_unwind_libraries@" STREQUAL "unwindtrail::itanium")
-+  find_dependency(unwindtrail 0.3 CONFIG)
++  find_dependency(libunwindtrail 0.4 CONFIG)
 +endif()
  
  include("${CMAKE_CURRENT_LIST_DIR}/libstacktrail-targets.cmake")
@@ -23,7 +23,7 @@ index 047ccfc..6b45892 100644
  
 +# Opt-in only. This selects the installed source-compatible unwinder;
 +# it does not make the rest of libstacktrail compile with MSVC.
-+option(LIBSTACKTRAIL_USE_UNWINDTRAIL "Use an installed unwindtrail package" OFF)
++option(LIBSTACKTRAIL_USE_UNWINDTRAIL "Use an installed libunwindtrail package" OFF)
 +
  # Some C drivers leave the unwinder to the application. Test a real link,
  # even with a toolchain that normally checks by building a static archive.
@@ -33,7 +33,7 @@ index 047ccfc..6b45892 100644
    if(NOT "$CACHE{LIBSTACKTRAIL_HAVE_UNWIND}" STREQUAL "" AND NOT $CACHE{LIBSTACKTRAIL_HAVE_UNWIND})
      set(keys "")
 +  elseif(LIBSTACKTRAIL_USE_UNWINDTRAIL)
-+    find_package(unwindtrail 0.3 CONFIG REQUIRED)
++    find_package(libunwindtrail 0.4 CONFIG REQUIRED)
 +    set(libs_UNWINDTRAIL unwindtrail::itanium)
 +    set(keys UNWINDTRAIL)
    endif()
