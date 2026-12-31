@@ -6,8 +6,8 @@
 
 typedef int (*fixture_callback)(void *);
 #ifdef TEST_FIXTURE_BUILD
-#define TEST_FIXTURE_API __declspec(dllexport)
+#  define TEST_FIXTURE_API __declspec(dllexport)
 #else
-#define TEST_FIXTURE_API __declspec(dllimport)
+#  define TEST_FIXTURE_API __declspec(dllimport)
 #endif
 TEST_FIXTURE_API int fixture_invoke(fixture_callback cb, void *data);

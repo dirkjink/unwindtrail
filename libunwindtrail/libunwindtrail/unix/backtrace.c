@@ -3,148 +3,143 @@
 // SPDX-License-Identifier: MIT
 
 #include <libunwindtrail/details/platform_config.h>
-#include <libunwindtrail/private/walk.h>
 #include <libunwindtrail/private/unix_features.h>
+#include <libunwindtrail/private/walk.h>
 
 /* This is the actual compiler/runtime header, NOT the project shim.
  * The compat include path belongs exclusively to consumer targets. */
 #include <unwind.h>
 
 static_assert((int)_URC_NO_REASON == (int)UNWINDTRAIL_NO_REASON &&
-               (int)_URC_END_OF_STACK == (int)UNWINDTRAIL_END_OF_STACK &&
-               (int)_URC_FATAL_PHASE1_ERROR == (int)UNWINDTRAIL_FATAL_PHASE1_ERROR,
-               "Unexpected native unwind reason codes");
+                  (int)_URC_END_OF_STACK == (int)UNWINDTRAIL_END_OF_STACK &&
+                  (int)_URC_FATAL_PHASE1_ERROR ==
+                      (int)UNWINDTRAIL_FATAL_PHASE1_ERROR,
+              "Unexpected native unwind reason codes");
 
 #if LIBUNWINDTRAIL_HAVE_LSDA
-static unwindtrail_ptr native_handler_data(const void *opaque)
-{
-    /* The pointer refers to a borrowed native context that remains live
-     * only inside this callback, including during a nested capture. */
-    return (unwindtrail_ptr)_Unwind_GetLanguageSpecificData(
-        (struct _Unwind_Context *)opaque);
+static unwindtrail_ptr native_handler_data(const void *opaque) {
+  /* The pointer refers to a borrowed native context that remains live
+   * only inside this callback, including during a nested capture. */
+  return (unwindtrail_ptr)_Unwind_GetLanguageSpecificData(
+      (struct _Unwind_Context *)opaque);
 }
 #endif
 
 static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
-                                           void *opaque)
-{
-    unwindtrail_push_state *state = opaque;
-    if (state->stopped) {
-        return _URC_END_OF_STACK;
-    }
-    unwindtrail_context frame = {0};
-    if (!native) {
-        (void)unwindtrail_push_frame(state, nullptr);
-        return _URC_END_OF_STACK;
-    }
+                                                void *opaque) {
+  unwindtrail_push_state *state = opaque;
+  if (state->stopped) {
+    return _URC_END_OF_STACK;
+  }
+  unwindtrail_context frame = {0};
+  if (!native) {
+    (void)unwindtrail_push_frame(state, nullptr);
+    return _URC_END_OF_STACK;
+  }
 #if LIBUNWINDTRAIL_HAVE_IP_INFO
-    int before = 0;
-    frame.ip = (uintptr_t)_Unwind_GetIPInfo(native, &before);
-    frame.ip_before_instruction = before != 0;
+  int before = 0;
+  frame.ip = (uintptr_t)_Unwind_GetIPInfo(native, &before);
+  frame.ip_before_instruction = before != 0;
 #else
-    frame.ip = (uintptr_t)_Unwind_GetIP(native);
+  frame.ip = (uintptr_t)_Unwind_GetIP(native);
 #endif
 
-    /* Don't ask a native provider for optional context metadata for the
-     * entry frame we hide, its zero-IP end marker, or an invalid PC. */
-    uintptr_t lookup = 0;
-    if (state->skip == 0 &&
-        unwindtrail_lookup_pc(frame.ip, !frame.ip_before_instruction, &lookup)) {
+  /* Don't ask a native provider for optional context metadata for the
+   * entry frame we hide, its zero-IP end marker, or an invalid PC. */
+  uintptr_t lookup = 0;
+  if (state->skip == 0 &&
+      unwindtrail_lookup_pc(frame.ip, !frame.ip_before_instruction, &lookup)) {
 #if LIBUNWINDTRAIL_HAVE_CFA
-        frame.sp = (uintptr_t)_Unwind_GetCFA(native);
+    frame.sp = (uintptr_t)_Unwind_GetCFA(native);
 #endif
 #if LIBUNWINDTRAIL_HAVE_REGION_START
-        frame.region_start = (uintptr_t)_Unwind_GetRegionStart(native);
+    frame.region_start = (uintptr_t)_Unwind_GetRegionStart(native);
 #endif
 #if LIBUNWINDTRAIL_HAVE_LSDA
-        frame.handler_data = native_handler_data;
-        frame.handler_state = native;
+    frame.handler_data = native_handler_data;
+    frame.handler_state = native;
 #endif
 #if LIBUNWINDTRAIL_IS(CPU_X86_64)
-        /* Do not call _Unwind_GetGR for arbitrary historical registers:
-         * providers may abort/dereference unavailable saved locations.
-         * CFA is also NOT necessarily the architectural RSP. */
-        frame.registers[UNWINDTRAIL_X64_RIP] = frame.ip;
-        frame.valid_registers = UINT32_C(1) << UNWINDTRAIL_X64_RIP;
+    /* Do not call _Unwind_GetGR for arbitrary historical registers:
+     * providers may abort/dereference unavailable saved locations.
+     * CFA is also NOT necessarily the architectural RSP. */
+    frame.registers[UNWINDTRAIL_X64_RIP] = frame.ip;
+    frame.valid_registers = UINT32_C(1) << UNWINDTRAIL_X64_RIP;
 #endif
-    }
+  }
 
-    /* Remember the user result in our state. Some native unwinders convert
-     * any callback stop into a fatal native return; never depend on that
-     * return code to recover the user's reason. */
-    return unwindtrail_push_frame(state, &frame) ? _URC_NO_REASON : _URC_END_OF_STACK;
+  /* Remember the user result in our state. Some native unwinders convert
+   * any callback stop into a fatal native return; never depend on that
+   * return code to recover the user's reason. */
+  return unwindtrail_push_frame(state, &frame) ? _URC_NO_REASON
+                                               : _URC_END_OF_STACK;
 }
 
 /* Invoke the native unwinder in EACH public entry (no helper frame and
  * no tail call). GCC/LLVM deliver their caller as the first callback.
  * Hide exactly that entry frame, leaving the public caller visible. */
-#define LIBUNWINDTRAIL_BACKTRACE_BODY(selected_policy)                              \
-    if (!callback) {                                                         \
-        return UNWINDTRAIL_FATAL_PHASE1_ERROR;                                \
-    }                                                                        \
-    unwindtrail_push_state state = {                                                  \
-        .callback = callback, .data = user_data, .policy = selected_policy,  \
-        .skip = 1, .limit = UNWINDTRAIL_MAX_FRAMES                                     \
-    };                                                                       \
-    const _Unwind_Reason_Code native_result =                                 \
-        _Unwind_Backtrace(receive_native_frame, &state);                           \
-    return unwindtrail_push_finish(&state, native_result == _URC_END_OF_STACK)
+#define LIBUNWINDTRAIL_BACKTRACE_BODY(selected_policy)              \
+  if (!callback) {                                                  \
+    return UNWINDTRAIL_FATAL_PHASE1_ERROR;                          \
+  }                                                                 \
+  unwindtrail_push_state state = {.callback = callback,             \
+                                  .data = user_data,                \
+                                  .policy = selected_policy,        \
+                                  .skip = 1,                        \
+                                  .limit = UNWINDTRAIL_MAX_FRAMES}; \
+  const _Unwind_Reason_Code native_result =                         \
+      _Unwind_Backtrace(receive_native_frame, &state);              \
+  return unwindtrail_push_finish(&state, native_result == _URC_END_OF_STACK)
 
-__attribute__((noinline))
-unwindtrail_reason_code unwindtrail_backtrace(unwindtrail_trace_fn callback,
-                                              void *user_data)
-{
-    LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_PROPAGATE);
+__attribute__((noinline)) unwindtrail_reason_code
+unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {
+  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_PROPAGATE);
 }
 
-__attribute__((noinline))
-unwindtrail_reason_code unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback,
-                                                  void *user_data)
-{
-    LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC_SEH);
+__attribute__((noinline)) unwindtrail_reason_code
+unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data) {
+  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC_SEH);
 }
 #undef LIBUNWINDTRAIL_BACKTRACE_BODY
 
-void *unwindtrail_find_enclosing_function(void *pc)
-{
+void *unwindtrail_find_enclosing_function(void *pc) {
 #if LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING
-    const uintptr_t address = (uintptr_t)pc;
-    if (address == 0) {
-        return nullptr;
-    }
-#if LIBUNWINDTRAIL_FIND_PC_BIAS
-    if (address > UINTPTR_MAX - LIBUNWINDTRAIL_FIND_PC_BIAS) {
-        return nullptr;
-    }
-#endif
-    return _Unwind_FindEnclosingFunction(
-        (void *)(address + LIBUNWINDTRAIL_FIND_PC_BIAS));
-#else
-    (void)pc;
+  const uintptr_t address = (uintptr_t)pc;
+  if (address == 0) {
     return nullptr;
+  }
+#  if LIBUNWINDTRAIL_FIND_PC_BIAS
+  if (address > UINTPTR_MAX - LIBUNWINDTRAIL_FIND_PC_BIAS) {
+    return nullptr;
+  }
+#  endif
+  return _Unwind_FindEnclosingFunction(
+      (void *)(address + LIBUNWINDTRAIL_FIND_PC_BIAS));
+#else
+  (void)pc;
+  return nullptr;
 #endif
 }
 
-uint32_t unwindtrail_get_capabilities(void)
-{
-    uint32_t caps = 0;
+uint32_t unwindtrail_get_capabilities(void) {
+  uint32_t caps = 0;
 #if LIBUNWINDTRAIL_HAVE_IP_INFO
-    caps |= UNWINDTRAIL_CAP_IP_INFO;
+  caps |= UNWINDTRAIL_CAP_IP_INFO;
 #endif
 #if LIBUNWINDTRAIL_HAVE_CFA
-    caps |= UNWINDTRAIL_CAP_CFA;
+  caps |= UNWINDTRAIL_CAP_CFA;
 #endif
 #if LIBUNWINDTRAIL_HAVE_REGION_START
-    caps |= UNWINDTRAIL_CAP_REGION_START;
+  caps |= UNWINDTRAIL_CAP_REGION_START;
 #endif
 #if LIBUNWINDTRAIL_HAVE_LSDA
-    caps |= UNWINDTRAIL_CAP_LSDA;
+  caps |= UNWINDTRAIL_CAP_LSDA;
 #endif
 #if LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING
-    caps |= UNWINDTRAIL_CAP_FIND_ENCLOSING;
+  caps |= UNWINDTRAIL_CAP_FIND_ENCLOSING;
 #endif
 #if LIBUNWINDTRAIL_IS(CPU_X86_64)
-    caps |= UNWINDTRAIL_CAP_X64_GR; /* RIP only */
+  caps |= UNWINDTRAIL_CAP_X64_GR; /* RIP only */
 #endif
-    return caps;
+  return caps;
 }

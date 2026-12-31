@@ -4,6 +4,7 @@
 
 #include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/private/unix_features.h>
+
 #include <support/check.h>
 
 #include <stdint.h>

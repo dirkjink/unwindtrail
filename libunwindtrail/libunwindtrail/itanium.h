@@ -4,7 +4,6 @@
 
 #pragma once
 
-
 /// \file
 /// \brief The read-only part of `<unwind.h>` of GCC and LLVM, as macros for
 /// the functions of libunwindtrail.
@@ -40,54 +39,52 @@
 #define _URC_INSTALL_CONTEXT UNWINDTRAIL_INSTALL_CONTEXT
 #define _URC_CONTINUE_UNWIND UNWINDTRAIL_CONTINUE_UNWIND
 #if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
-# define _Unwind_Backtrace unwindtrail_backtrace_gcc
+#  define _Unwind_Backtrace unwindtrail_backtrace_gcc
 /* GCC's SEH backend supplies an image base and no data-relative base.
  * These Windows-only extensions are intentionally not emulated on Unix. */
-#if LIBUNWINDTRAIL_IS(OS_WINDOWS)
-static inline _Unwind_Ptr unwindtrail_itanium_text_base(unwindtrail_context *context)
-{
-    return unwindtrail_get_text_rel_base(context);
+#  if LIBUNWINDTRAIL_IS(OS_WINDOWS)
+static inline _Unwind_Ptr unwindtrail_itanium_text_base(
+    unwindtrail_context *context) {
+  return unwindtrail_get_text_rel_base(context);
 }
-static inline _Unwind_Ptr unwindtrail_itanium_data_base(unwindtrail_context *context)
-{
-    (void)context;
-    return 0;
+static inline _Unwind_Ptr unwindtrail_itanium_data_base(
+    unwindtrail_context *context) {
+  (void)context;
+  return 0;
 }
-# define _Unwind_GetTextRelBase unwindtrail_itanium_text_base
-# define _Unwind_GetDataRelBase unwindtrail_itanium_data_base
-#endif
-static inline void *unwindtrail_itanium_gcc_lsda(unwindtrail_context *context)
-{
-    return (void *)unwindtrail_get_language_specific_data(context);
+#    define _Unwind_GetTextRelBase unwindtrail_itanium_text_base
+#    define _Unwind_GetDataRelBase unwindtrail_itanium_data_base
+#  endif
+static inline void *unwindtrail_itanium_gcc_lsda(unwindtrail_context *context) {
+  return (void *)unwindtrail_get_language_specific_data(context);
 }
-# define _Unwind_GetLanguageSpecificData unwindtrail_itanium_gcc_lsda
+#  define _Unwind_GetLanguageSpecificData unwindtrail_itanium_gcc_lsda
 #else
-# define _Unwind_Backtrace unwindtrail_backtrace
-static inline _Unwind_Ptr unwindtrail_itanium_lsda(unwindtrail_context *context)
-{
-    return unwindtrail_get_language_specific_data(context);
+#  define _Unwind_Backtrace unwindtrail_backtrace
+static inline _Unwind_Ptr unwindtrail_itanium_lsda(
+    unwindtrail_context *context) {
+  return unwindtrail_get_language_specific_data(context);
 }
-# define _Unwind_GetLanguageSpecificData unwindtrail_itanium_lsda
+#  define _Unwind_GetLanguageSpecificData unwindtrail_itanium_lsda
 #endif
-static inline _Unwind_Ptr unwindtrail_itanium_ip(unwindtrail_context *context)
-{
-    return unwindtrail_get_ip(context);
+static inline _Unwind_Ptr unwindtrail_itanium_ip(unwindtrail_context *context) {
+  return unwindtrail_get_ip(context);
 }
-static inline _Unwind_Ptr unwindtrail_itanium_ip_info(unwindtrail_context *context, int *before)
-{
-    return unwindtrail_get_ip_info(context, before);
+static inline _Unwind_Ptr unwindtrail_itanium_ip_info(
+    unwindtrail_context *context, int *before) {
+  return unwindtrail_get_ip_info(context, before);
 }
-static inline _Unwind_Word unwindtrail_itanium_cfa(unwindtrail_context *context)
-{
-    return unwindtrail_get_cfa(context);
+static inline _Unwind_Word unwindtrail_itanium_cfa(
+    unwindtrail_context *context) {
+  return unwindtrail_get_cfa(context);
 }
-static inline _Unwind_Word unwindtrail_itanium_gr(unwindtrail_context *context, int reg)
-{
-    return unwindtrail_get_gr(context, reg);
+static inline _Unwind_Word unwindtrail_itanium_gr(unwindtrail_context *context,
+                                                  int reg) {
+  return unwindtrail_get_gr(context, reg);
 }
-static inline _Unwind_Ptr unwindtrail_itanium_region(unwindtrail_context *context)
-{
-    return unwindtrail_get_region_start(context);
+static inline _Unwind_Ptr unwindtrail_itanium_region(
+    unwindtrail_context *context) {
+  return unwindtrail_get_region_start(context);
 }
 #define _Unwind_GetIP unwindtrail_itanium_ip
 #define _Unwind_GetIPInfo unwindtrail_itanium_ip_info

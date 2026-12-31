@@ -73,9 +73,9 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_OS_OPENBSD() 0
 #endif
-#if LIBUNWINDTRAIL_IS(OS_WINDOWS) + LIBUNWINDTRAIL_IS(OS_MACOS) +       \
-        LIBUNWINDTRAIL_IS(OS_LINUX) + LIBUNWINDTRAIL_IS(OS_FREEBSD) +   \
-        LIBUNWINDTRAIL_IS(OS_OPENBSD) !=                                \
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) + LIBUNWINDTRAIL_IS(OS_MACOS) +     \
+        LIBUNWINDTRAIL_IS(OS_LINUX) + LIBUNWINDTRAIL_IS(OS_FREEBSD) + \
+        LIBUNWINDTRAIL_IS(OS_OPENBSD) !=                              \
     1
 #  error \
       "libunwindtrail: unsupported operating system (Linux, macOS, FreeBSD, OpenBSD, Windows with MSVC)"
@@ -92,6 +92,7 @@
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86_64() 0
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 1
 #else
-#  error "libunwindtrail: unsupported processor (x86-64; arm64 except on Windows)"
+#  error \
+      "libunwindtrail: unsupported processor (x86-64; arm64 except on Windows)"
 #endif
 /// \endcond
