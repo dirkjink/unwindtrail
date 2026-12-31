@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+# Commits that only change the formatting. For git blame:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Formatting with clang-format, decision 0001
+753f1b3bcbeeb7ad157f73b4f2100ea47c6a09d6
