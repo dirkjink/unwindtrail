@@ -21,7 +21,8 @@ these names are not:
 - New: `<libunwindtrail/version.h>`, the API reference, a fuzz target for the
   core, a unit test for the Unix backend, and a check of the supported
   targets with Clang.
-- Fixed: a test did not compile on macOS, FreeBSD and OpenBSD.
+- Fixed: a test did not compile on macOS, FreeBSD and OpenBSD, and another one
+  expected of macOS that every function has a code region of its own.
 - Debug builds of the library have the suffix `d`; the soname is
   `libunwindtrail.so.0.4`.
 - CMake 3.28 or newer is required.

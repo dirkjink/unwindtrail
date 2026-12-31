@@ -195,7 +195,8 @@ LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
 unwindtrail_get_language_specific_data(const unwindtrail_context *context);
 
 /// \brief Gives the start of the code region of a frame, as the unwind data
-/// describe it. A function can have several regions.
+/// describe it. A function can have several regions, and on macOS a region can
+/// cover several functions: the address need not be the start of the function.
 /// \param context the frame, or null
 /// \return the address; 0 if it is not available
 LIBUNWINDTRAIL_EXPORT uintptr_t

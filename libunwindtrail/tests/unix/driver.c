@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/details/platform_config.h>
 #include <libunwindtrail/libunwindtrail.h>
 
 #include <support/check.h>
@@ -100,7 +101,14 @@ static void test_basic(void) {
   CHECK(test_region(r.lookup[1]) == b);
   const uint32_t caps = unwindtrail_get_capabilities();
   if (caps & UNWINDTRAIL_CAP_REGION_START) {
+    // A region contains the frame's code, so it starts at or before it.
+    CHECK(r.region[0] != 0 && r.region[0] <= r.lookup[0]);
+    CHECK(r.region[1] != 0 && r.region[1] <= r.lookup[1]);
+#if !LIBUNWINDTRAIL_IS(OS_MACOS)
+    // Apple's linker merges neighboring functions with equal unwind data into
+    // one region, which then starts at the first of them.
     CHECK(r.region[0] == a && r.region[1] == b);
+#endif
   }
   if (caps & UNWINDTRAIL_CAP_CFA) {
     CHECK(r.cfa[0] != 0 && r.cfa[1] != 0);
