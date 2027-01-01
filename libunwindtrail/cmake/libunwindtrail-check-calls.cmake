@@ -35,10 +35,13 @@ foreach(line IN LISTS lines)
   if(name STREQUAL "_Unwind_Backtrace")
     set(unwinder_found ON)
   endif()
-  # Two underscores or a dot: what the compiler adds by itself, for example to
-  # protect the stack, for a sanitizer or for the coverage.
-  if(NOT name MATCHES "^(_Unwind_|unwindtrail_|__|\\.)" AND
-     NOT name MATCHES "^(memcpy|memmove|memset|bzero|_GLOBAL_OFFSET_TABLE_)$")
+  # What the compiler adds by itself: to protect the stack (also OpenBSD's
+  # __retguard), for sanitizers and coverage, and helpers of a processor. Not
+  # every name with two underscores: __emutls_get_address() allocates memory.
+  if(NOT name MATCHES "^(_Unwind_|unwindtrail_|\\.)" AND
+     NOT name MATCHES "^__(stack_chk_|stack_smash_|retguard_|asan_|ubsan_|hwasan_|tsan_|msan_|sanitizer_|gcov_|llvm_|aeabi_|x86\\.)" AND
+     NOT name MATCHES "^__(memcpy|memmove|memset)_chk$" AND
+     NOT name MATCHES "^(memcpy|memmove|memset|bzero|__bzero|_GLOBAL_OFFSET_TABLE_)$")
     list(APPEND unexpected "${name}")
   endif()
 endforeach()

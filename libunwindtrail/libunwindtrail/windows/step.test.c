@@ -17,6 +17,7 @@ static DWORD64 expected_base;
 static DWORD64 expected_low;
 static DWORD64 expected_high;
 static bool mock_fail;
+static bool mock_null;
 
 static LONG NTAPI mock_unwind2(DWORD handler_type, DWORD64 base, DWORD64 pc,
                                PRUNTIME_FUNCTION entry, PCONTEXT ctx,
@@ -29,7 +30,7 @@ static LONG NTAPI mock_unwind2(DWORD handler_type, DWORD64 base, DWORD64 pc,
   CHECK(base == expected_base && pc == ctx->Rip && entry != NULL);
   CHECK(low && high && *low == expected_low && *high == expected_high);
   CHECK(machine && data && establisher && routine && !pointers && flags == 0);
-  ctx->Rip = base + 0x100;
+  ctx->Rip = mock_null ? 0 : base + 0x100;
   ctx->Rsp += sizeof(DWORD64);
   *machine = TRUE;
   return mock_fail ? -1L : 0L;
@@ -102,9 +103,10 @@ static void test_metadata(const char *name) {
       expected_low = state.limits.low;
       expected_high = state.limits.high;
       mock_fail = strcmp(name, "unwind2_failure") == 0;
+      mock_null = strcmp(name, "null_call") == 0;
       state.unwind2 = mock_unwind2;
       state.context.Rip = base + 0x140;
-      if (mock_fail) {
+      if (mock_fail || mock_null) {
         CHECK(unwindtrail_x64_step(&state, &snapshot) ==
               UNWINDTRAIL_STEP_ERROR);
         CHECK(state.context.Rip == base + 0x140);
@@ -193,7 +195,8 @@ static void test_leaf(const char *name) {
 int main(void) {
   // What is tested: a single step of the Windows backend on made-up stacks
   //   and function tables: functions with and without unwind data, handler
-  //   data, a replaced RtlVirtualUnwind2(), and unreadable stacks.
+  //   data, a replaced RtlVirtualUnwind2(), a call through a null function
+  //   pointer, and unreadable stacks.
   // Success criteria: a step reports the frame that the data describe; a step
   //   that fails leaves the state unchanged, returns an error and keeps a
   //   guard page intact.
@@ -203,6 +206,7 @@ int main(void) {
   test_metadata("boundary");
   test_metadata("machine_frame");
   test_metadata("unwind2_failure");
+  test_metadata("null_call");
   test_leaf("leaf");
   test_leaf("invalid_return");
   test_leaf("guard");

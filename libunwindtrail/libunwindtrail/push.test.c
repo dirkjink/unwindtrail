@@ -47,7 +47,7 @@ static void test_sequence(void) {
   CHECK(r.last_ip == 0x200);
   // Equal CFA/IP can be legitimate; the unwinder owns progression.
   CHECK(unwindtrail_push_frame(&s, &f) && r.count == 2);
-  f.ip = 0;
+  f = (unwindtrail_context){.ip = 0};
   CHECK(!unwindtrail_push_frame(&s, &f) && r.count == 2);
   CHECK(unwindtrail_push_finish(&s, false) == UNWINDTRAIL_END_OF_STACK);
   CHECK(!unwindtrail_push_frame(&s, &f));
@@ -87,6 +87,11 @@ static void test_errors(void) {
   CHECK(unwindtrail_push_finish(&s, true) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
   s = state(&r, 0, 2, UNWINDTRAIL_CALLBACK_PROPAGATE);
   CHECK(!unwindtrail_push_frame(&s, NULL) && r.count == 0);
+  // A call through a null function pointer, interrupted by its signal.
+  f = (unwindtrail_context){.ip = 0, .ip_before_instruction = true};
+  s = state(&r, 0, 2, UNWINDTRAIL_CALLBACK_PROPAGATE);
+  CHECK(!unwindtrail_push_frame(&s, &f) && r.count == 0);
+  CHECK(unwindtrail_push_finish(&s, true) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 }
 
 int main(void) {

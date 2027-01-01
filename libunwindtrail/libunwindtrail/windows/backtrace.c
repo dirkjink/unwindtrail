@@ -250,8 +250,12 @@ static unwindtrail_step_result step_impl(unwindtrail_x64_state *state,
     return UNWINDTRAIL_STEP_ERROR;
   }
   if (next.Rip == 0) {
+    if (machine_frame) {
+      // Not the end of the stack but a call through a null function pointer.
+      return UNWINDTRAIL_STEP_ERROR;
+    }
     state->context = next;
-    state->return_address = !machine_frame;
+    state->return_address = true;
     return UNWINDTRAIL_STEP_END;
   }
   unwindtrail_function caller;

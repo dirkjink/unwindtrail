@@ -17,6 +17,8 @@
 enum { TRACE_CAPACITY = 256 };
 typedef struct trace {
   uintptr_t ip[TRACE_CAPACITY];
+  uintptr_t region[TRACE_CAPACITY];
+  bool before[TRACE_CAPACITY];
   uintptr_t last_sp;
   size_t count;
   size_t stop_at;
@@ -47,6 +49,8 @@ static _Unwind_Reason_Code collect(struct _Unwind_Context *context,
   }
   result->last_sp = sp;
   CHECK(result->count < TRACE_CAPACITY);
+  result->region[result->count] = start;
+  result->before[result->count] = before != 0;
   result->ip[result->count++] = ip;
   if (result->fixture_module) {
     MEMORY_BASIC_INFORMATION memory = {0};
@@ -158,6 +162,43 @@ static void test_callback_exception(void) {
   CHECK(handled);
 }
 
+// Written before the access that fails; read by the test.
+static uintptr_t interrupted_region;
+static int *volatile invalid_address;
+
+__declspec(noinline) static void interrupted(void) {
+  CONTEXT here;
+  RtlCaptureContext(&here);
+  interrupted_region =
+      (uintptr_t)_Unwind_FindEnclosingFunction((void *)here.Rip);
+  *(volatile int *)invalid_address = 1;
+}
+
+static int capture_in_filter(trace *t) {
+  (void)capture(t);
+  return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static void test_interrupted(void) {
+  trace t = {0};
+  __try {
+    interrupted();
+  } __except (capture_in_filter(&t)) {
+  }
+  CHECK(interrupted_region != 0);
+  size_t at = 0;
+  while (at < t.count && t.region[at] != interrupted_region) {
+    ++at;
+  }
+  // The caller follows, so the walk crossed the frame.
+  CHECK(at + 1 < t.count);
+  const bool marked =
+      (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_IP_INFO) != 0;
+  for (size_t i = 0; i < t.count; ++i) {
+    CHECK(t.before[i] == (marked && i == at));
+  }
+}
+
 __declspec(noinline) static unsigned recursive(unsigned depth, trace *t) {
   if (!depth) {
     CHECK(capture(t) == _URC_END_OF_STACK);
@@ -235,9 +276,10 @@ __declspec(noinline) static void compare_reference(void) {
 int main(void) {
   // What is tested: backtraces on the real stack of Windows: the first
   //   frame, results of the callback, recursion, threads, a walk within a
-  //   callback, an exception from a callback, a frame in a DLL, and the
-  //   comparison with CaptureStackBackTrace().
-  // Success criteria: the first frame is the caller of the library, frames
+  //   callback, an exception from a callback, a walk in an exception filter,
+  //   a frame in a DLL, and the comparison with CaptureStackBackTrace().
+  // Success criteria: only the instruction that raised the exception is marked
+  //   as interrupted; the first frame is the caller of the library, frames
   //   rise on the stack, the exception reaches the test, and both ways to
   //   capture the stack share their outer frames.
   // Why it matters: the library drives the unwind functions of Windows
@@ -248,6 +290,7 @@ int main(void) {
   test_threads();
   test_reentrant();
   test_callback_exception();
+  test_interrupted();
   test_dll();
   compare_reference();
   return 0;

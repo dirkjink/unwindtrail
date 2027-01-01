@@ -19,7 +19,7 @@ It calls three functions: `_Unwind_Backtrace`, `_Unwind_GetIP` and
 - **No frame without an address:** neither the address 0 nor a return address of 1 is
   delivered.
 - **Result:** `_URC_END_OF_STACK` at the end of the stack, and an error if the unwinder
-  failed or the walk was cut off after 4096 frames. Then stacktrail reports "the
+  reports a failure, no frame was found, or the walk was cut off after 4096 frames. Then stacktrail reports "the
   backtrace is incomplete". The result of a stopped walk does not matter to it.
 - **Signal handlers:** stacktrail takes backtraces there. On Unix, this library itself
   allocates no memory and takes no lock.

@@ -30,9 +30,13 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
   if (!frame) {
     return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
   }
-  // Some native implementations call back once more at IP=0.
+  // Some native implementations call back once more at IP=0: the end of the
+  // stack. An interrupted frame there is a call through a null function
+  // pointer; its caller is missing.
   if (frame->ip == 0) {
-    return push_stop(state, UNWINDTRAIL_END_OF_STACK);
+    return push_stop(state, frame->ip_before_instruction
+                                ? UNWINDTRAIL_FATAL_PHASE1_ERROR
+                                : UNWINDTRAIL_END_OF_STACK);
   }
   uintptr_t lookup = 0;
   if (!unwindtrail_lookup_pc(frame->ip, !frame->ip_before_instruction,
