@@ -43,12 +43,13 @@
 #  error "libunwindtrail: unsupported compiler (GCC, Clang, MSVC)"
 #endif
 
-// Operating system: exactly one flag is 1.
-// - Windows: only with the ABI of MSVC. MinGW has an unwind.h of its own.
+// Operating system: exactly one flag is 1. It says nothing about the
+// compiler; the ABI below does.
 // - macOS: __APPLE__ also holds for iOS, tvOS and watchOS; the macro of the
 //   deployment target is set for macOS only.
-// - Linux: Android defines __linux__ as well and was never tested.
-#if defined(_WIN32) && defined(_MSC_VER)
+// - Android defines __linux__ as well, but has another C library and another
+//   unwinder: it is not OS_LINUX.
+#if defined(_WIN32)
 #  define LIBUNWINDTRAIL_FLAG_OS_WINDOWS() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_OS_WINDOWS() 0
@@ -63,6 +64,11 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_OS_LINUX() 0
 #endif
+#if defined(__linux__) && defined(__ANDROID__)
+#  define LIBUNWINDTRAIL_FLAG_OS_ANDROID() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_OS_ANDROID() 0
+#endif
 #if defined(__FreeBSD__)
 #  define LIBUNWINDTRAIL_FLAG_OS_FREEBSD() 1
 #else
@@ -73,26 +79,79 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_OS_OPENBSD() 0
 #endif
-#if LIBUNWINDTRAIL_IS(OS_WINDOWS) + LIBUNWINDTRAIL_IS(OS_MACOS) +     \
-        LIBUNWINDTRAIL_IS(OS_LINUX) + LIBUNWINDTRAIL_IS(OS_FREEBSD) + \
-        LIBUNWINDTRAIL_IS(OS_OPENBSD) !=                              \
+#if defined(__NetBSD__)
+#  define LIBUNWINDTRAIL_FLAG_OS_NETBSD() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_OS_NETBSD() 0
+#endif
+#if defined(__DragonFly__)
+#  define LIBUNWINDTRAIL_FLAG_OS_DRAGONFLY() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_OS_DRAGONFLY() 0
+#endif
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) + LIBUNWINDTRAIL_IS(OS_MACOS) +         \
+        LIBUNWINDTRAIL_IS(OS_LINUX) + LIBUNWINDTRAIL_IS(OS_ANDROID) +     \
+        LIBUNWINDTRAIL_IS(OS_FREEBSD) + LIBUNWINDTRAIL_IS(OS_OPENBSD) +   \
+        LIBUNWINDTRAIL_IS(OS_NETBSD) + LIBUNWINDTRAIL_IS(OS_DRAGONFLY) != \
     1
 #  error \
-      "libunwindtrail: unsupported operating system (Linux, macOS, FreeBSD, OpenBSD, Windows with MSVC)"
+      "libunwindtrail: unsupported operating system (Linux, Android, macOS, FreeBSD, OpenBSD, NetBSD, DragonFly BSD, Windows)"
 #endif
 
-// Processor: exactly one flag is 1. ARM64EC defines _M_X64 but unwinds
-// differently; on Windows only x64 is supported. The x32 ABI has 32-bit
-// pointers.
+// ABI on Windows: exactly one flag is 1 there, none elsewhere. The operating
+// system alone does not decide which code fits, and neither does the
+// compiler, since Clang comes with either ABI:
+// - MSVC and clang-cl have __try, but no <unwind.h>;
+// - MinGW (GCC, Clang) has an <unwind.h> like the Unix systems, but its GCC
+//   has no __try.
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) && defined(_MSC_VER)
+#  define LIBUNWINDTRAIL_FLAG_ABI_MSVC() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_ABI_MSVC() 0
+#endif
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) && defined(__MINGW32__)
+#  define LIBUNWINDTRAIL_FLAG_ABI_MINGW() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_ABI_MINGW() 0
+#endif
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) != \
+    LIBUNWINDTRAIL_IS(ABI_MSVC) + LIBUNWINDTRAIL_IS(ABI_MINGW)
+#  error \
+      "libunwindtrail: unsupported compiler for Windows (MSVC, clang-cl, MinGW with GCC or Clang)"
+#endif
+
+// Processor: exactly one flag is 1, and pointers have 64 bits (not so in the
+// x32 and ILP32 ABIs).
+// - arm64 on Windows: only with MinGW, whose <unwind.h> does the work; the
+//   code in windows/ knows only the registers of x64. ARM64EC defines the
+//   macros of x86-64, but unwinds differently.
+// - POWER: only little-endian. The big-endian ABI has function pointers that
+//   are no code addresses.
 #if (defined(__x86_64__) || defined(_M_X64)) && !defined(__ILP32__) && \
-    !defined(_M_ARM64EC)
+    !defined(_M_ARM64EC) && !defined(__arm64ec__)
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86_64() 1
-#  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 0
-#elif defined(__aarch64__) && !defined(__ILP32__) && !defined(_WIN32)
+#else
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86_64() 0
+#endif
+#if defined(__aarch64__) && !defined(__ILP32__) && !LIBUNWINDTRAIL_IS(ABI_MSVC)
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 1
 #else
+#  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 0
+#endif
+#if defined(__riscv) && defined(__LP64__)
+#  define LIBUNWINDTRAIL_FLAG_CPU_RISCV64() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_CPU_RISCV64() 0
+#endif
+#if defined(__powerpc64__) && defined(__LP64__) && defined(__LITTLE_ENDIAN__)
+#  define LIBUNWINDTRAIL_FLAG_CPU_PPC64LE() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_CPU_PPC64LE() 0
+#endif
+#if LIBUNWINDTRAIL_IS(CPU_X86_64) + LIBUNWINDTRAIL_IS(CPU_ARM64) +         \
+        LIBUNWINDTRAIL_IS(CPU_RISCV64) + LIBUNWINDTRAIL_IS(CPU_PPC64LE) != \
+    1
 #  error \
-      "libunwindtrail: unsupported processor (x86-64; arm64 except on Windows)"
+      "libunwindtrail: unsupported processor (x86-64, arm64, riscv64, ppc64le; on Windows x64, and arm64 with MinGW)"
 #endif
 /// \endcond

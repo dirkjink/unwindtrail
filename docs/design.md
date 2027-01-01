@@ -4,8 +4,10 @@
 
 The prefixed API exposes a borrowed context per frame. `walk.c` owns the
 platform-independent progression, callback, bounds and frame-limit logic.
-The directory `windows/` contains all Windows-specific operations.
-The backend in `unix/` uses the actual platform unwind runtime and
+There are two backends, and the system alone does not choose between them:
+`windows/` calls the functions of Windows, for MSVC and clang-cl, which have
+no `<unwind.h>`. `itanium/` uses the actual platform unwind runtime behind
+the `<unwind.h>` of GCC or Clang, on Unix systems and with MinGW, and
 shares validation, callback-result policy and accessors with the core. The
 optional shim uses macros and inline read-only adapters, deliberately
 avoiding exported reserved names and the MSVC exception machinery.
@@ -63,7 +65,13 @@ output. Both paths remain best effort on malformed inputs. Guard pages
 are rejected at the explicitly checked slot; no guarantee is made about
 other addresses touched inside the Windows unwinder.
 
-## Unix algorithm (Linux, macOS, FreeBSD, OpenBSD)
+## Algorithm with `<unwind.h>` (Unix systems, Android, MinGW)
+
+The directory of this backend is called `itanium/` after the
+[Itanium C++ ABI](https://itanium-cxx-abi.github.io/cxx-abi/abi-eh.html), which
+describes the core of `<unwind.h>`. It was written for Intel's processor Itanium,
+and GCC and Clang use it on other processors as well. The name does not mean
+that processor, which the library does not support.
 
 1. CMake verifies a native compiler header and executable links for
    Backtrace/GetIP; it probes optional functions on the selected link
@@ -76,6 +84,10 @@ other addresses touched inside the Windows unwinder.
    the provider's CFA and region if available. LSDA is queried lazily
    using the native callback context, valid only during that callback.
    For x86-64 only RIP is reliably reported as a general-register ID.
+   With GCC for MinGW, _Unwind_GetRegionStart and
+   _Unwind_GetLanguageSpecificData answer for the frame before the current
+   one during a backtrace. There the region comes from
+   RtlLookupFunctionEntry, and the LSDA is reported as not available.
 4. The push core hides the wrapper and zero-IP terminal markers,
    rejects a return PC that would normalize to zero, caps delivered
    frames at 4,096, and stores the user callback's reason independently
@@ -89,7 +101,7 @@ other addresses touched inside the Windows unwinder.
    an absent or uncalibrated provider yields NULL. Native unwinder
    internals own metadata discovery/progression and memory safety.
    The Windows monotonic-SP and stack-bound checks are deliberately
-   not imposed on the Unix provider's CFA (which is not always SP).
+   not imposed on the native provider's CFA (which is not always SP).
 
 The backend does not manufacture reliable register values, promise
 to recover every frame, or perform a native unwinder's exception phases.
@@ -103,4 +115,5 @@ provided. The GCC source-mode data-relative-base query deliberately
 returns the same absence value as GCC's SEH backend; it is not exposed
 as a working data-relative decoder. The Windows handler data is not an
 Itanium LSDA and must never be treated as one. See [ABI audit](abi-audit.md)
-for the function-by-function scope, deviations, and source references.
+for the function-by-function scope and source references, and
+[Differences from `<unwind.h>`](differences.md) for the deviations.

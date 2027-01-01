@@ -8,7 +8,8 @@
 
 /* Isolated test of the unmodified upstream translation units, not an
  * MSVC port of Stacktrail. These two files use just one GNU attribute,
- * ((noinline)); preserve its meaning on MSVC. No general attribute shim. */
+ * ((noinline)); preserve its meaning on MSVC. No general attribute shim.
+ * clang-cl knows the attribute itself. */
 #if LIBUNWINDTRAIL_IS(COMPILER_MSVC)
 #  define __attribute__(args) __declspec args
 #endif

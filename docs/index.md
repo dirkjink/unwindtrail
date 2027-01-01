@@ -1,13 +1,14 @@
 # unwindtrail
 
 Backtraces of the current thread for C and C++, with the unwinder that the
-platform already has: Linux, macOS, FreeBSD, OpenBSD and Windows. What the
+platform already has: Linux, Android, macOS, the BSDs and Windows. What the
 library offers and how to build it is in the
 [README](https://github.com/dirkjink/unwindtrail#readme).
 
 | Page | Contents |
 | --- | --- |
 | [Design](design.md) | how the backends for Unix and Windows work |
+| [Differences from `<unwind.h>`](differences.md) | where the functions behave differently from their originals in GCC and LLVM |
 | [Use by stacktrail](stacktrail.md) | what stacktrail needs from `<unwind.h>`, and the patch for it |
 | [ABI audit](abi-audit.md) | every function of `<unwind.h>`, and what the library offers of it |
 | [Validation](validation.md) | what was tested, and where |

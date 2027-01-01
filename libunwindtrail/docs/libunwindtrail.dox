@@ -5,8 +5,12 @@
 /// \mainpage libunwindtrail API reference
 ///
 /// libunwindtrail walks the stack of the current thread with the unwinder of
-/// the platform: that of the compiler on Linux, macOS, FreeBSD and OpenBSD,
-/// and that of Windows. It only reads; it is no runtime for exceptions.
+/// the platform: that of the compiler on Linux, Android, macOS, the BSDs and
+/// with MinGW, and that of Windows with MSVC and clang-cl. It only reads; it is
+/// no runtime for exceptions.
+///
+/// Where the functions behave differently from their originals in `<unwind.h>`:
+/// [Differences from unwind.h](https://dirkjink.github.io/unwindtrail/differences/).
 ///
 /// Include the headers with the package prefix, as listed on each file's
 /// page: `#include <libunwindtrail/libunwindtrail.h>`. In CMake:

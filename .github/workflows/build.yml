@@ -154,9 +154,38 @@ jobs:
         if: always() && env.VCPKG_ROOT != ''
         uses: ./.github/actions/save-vcpkg
 
-  # macOS and Windows natively, without vcpkg and presets: the package has no
-  # dependencies, and the presets carry the warning flags of GCC and Clang
+  # Linux on arm64, macOS and Windows natively, without vcpkg and presets: the
+  # package has no dependencies, and the presets carry the triplet x64-linux
+  # and the warning flags of GCC and Clang
   # (docs/decisions/0001-adopt-cmake-canonical.md).
+  linux-arm64:
+    name: Linux arm64 (${{ matrix.compiler }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc-13, clang-18]
+    env:
+      CC: ${{ matrix.compiler }}
+      CXX: ${{ matrix.compiler == 'gcc-13' && 'g++-13' || 'clang++-18' }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # clang-tools-18 has clang-scan-deps, see the job "linux".
+      - name: Install the tools
+        run: |
+          .github/scripts/apt-install.sh ninja-build clang-18 clang-tools-18
+          uname -m && "$CC" --version && cmake --version
+
+      - name: Configure, build and test
+        run: .github/scripts/test-platform.sh
+
   macos:
     name: macOS (${{ matrix.runner }})
     needs: changes
@@ -179,9 +208,54 @@ jobs:
           command -v ninja || brew install ninja
           .github/scripts/test-platform.sh
 
-  # The toolset is pinned: the C23 mode /std:clatest changes between versions.
+  # MinGW from MSYS2: GCC with its own unwinder (UCRT64), and Clang with
+  # LLVM's (CLANG64, and CLANGARM64 on arm64). All use the backend itanium/, not
+  # the one of MSVC.
+  mingw:
+    name: MinGW (${{ matrix.system }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: gcc, system: UCRT64, runner: windows-2022 }
+          - { compiler: clang, system: CLANG64, runner: windows-2022 }
+          - { compiler: clang, system: CLANGARM64, runner: windows-11-arm }
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Keep the line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: ${{ matrix.system }}
+          update: true
+          pacboy: toolchain:p cmake:p ninja:p
+
+      - name: Configure, build and test
+        env:
+          CC: ${{ matrix.compiler }}
+          CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
+        run: |
+          "$CC" --version && cmake --version
+          .github/scripts/test-platform.sh
+
+  # MSVC, and clang-cl as Visual Studio brings it. The toolset of MSVC is
+  # pinned: the C23 mode /std:clatest changes between versions.
   windows:
-    name: Windows (${{ matrix.libraries }}, ${{ matrix.config }})
+    name: Windows (${{ matrix.compiler }}, ${{ matrix.libraries }}, ${{ matrix.config }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-2022
@@ -189,6 +263,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        compiler: [msvc, clang-cl]
         libraries: [static, shared]
         config: [Debug, Release]
     env:
@@ -196,7 +271,7 @@ jobs:
       SHARED: ${{ matrix.libraries == 'shared' && 'ON' || 'OFF' }}
       CMAKE_GENERATOR: Visual Studio 17 2022
       CMAKE_GENERATOR_PLATFORM: x64
-      CMAKE_GENERATOR_TOOLSET: v143,version=14.44
+      CMAKE_GENERATOR_TOOLSET: ${{ matrix.compiler == 'msvc' && 'v143,version=14.44' || 'ClangCL' }}
     defaults:
       run:
         shell: pwsh
@@ -688,7 +763,9 @@ jobs:
       - discover
       - layout
       - linux
+      - linux-arm64
       - macos
+      - mingw
       - windows
       - presets
       - platforms

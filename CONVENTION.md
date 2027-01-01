@@ -20,7 +20,7 @@ each spec file.
 ├── libunwindtrail/           # a package: one library (lib<name>) or one program
 │   ├── CMakeLists.txt  .clang-format
 │   ├── libunwindtrail/       # sources, headers, *.test.c, *.fuzz.c side by side
-│   │   ├── unix/  windows/   # platform code, one of them is built
+│   │   ├── itanium/  windows/  # platform code, one of them is built
 │   │   ├── compat/           # <unwind.h> for unwindtrail::itanium
 │   │   ├── details/          # installed, no API promise
 │   │   └── private/          # never installed
@@ -59,7 +59,7 @@ each spec file.
   [CMK-6](https://dirkjink.github.io/cmake-canonical/spec/cmake/#cmk-6)).
 - Names ([CMK-7](https://dirkjink.github.io/cmake-canonical/spec/cmake/#cmk-7)): package and target
   `libunwindtrail`, export `unwindtrail::unwindtrail`, macros `LIBUNWINDTRAIL_*`, test switch
-  `LIBUNWINDTRAIL_BUILD_TESTS`, unit test `libunwindtrail.unix.backtrace.test` from its
+  `LIBUNWINDTRAIL_BUILD_TESTS`, unit test `libunwindtrail.itanium.backtrace.test` from its
   path.
 - Headers go into file sets and are installed only through them; the
   installation with its package configuration is the contract
@@ -120,7 +120,7 @@ each spec file.
 
 ## Platform code
 
-- Code for one platform lives in a directory of its own (`unix/`,
+- Code for one platform lives in a directory of its own (`itanium/`,
   `windows/`), chosen by the cache variable `LIBUNWINDTRAIL_PLATFORM`; one
   declaration in `private/`, one definition and one unit test per
   directory ([PLAT-1](https://dirkjink.github.io/cmake-canonical/spec/platform/#plat-1) to

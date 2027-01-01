@@ -26,16 +26,19 @@ endif()
 function(libunwindtrail_tests_setup target)
   # <support/check.h>, <windows/fixture.h>
   target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR})
-  if(WIN32)
-    target_compile_options(${target} PRIVATE /std:clatest)
+  if(MSVC)
+    # clang-cl ignores /std:clatest for C.
+    target_compile_options(${target} PRIVATE
+      $<IF:$<C_COMPILER_ID:MSVC>,/std:clatest,/clang:-std=c2x>)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0602)
   else()
     target_compile_features(${target} PRIVATE c_std_23)
     target_compile_options(${target} PRIVATE -fasynchronous-unwind-tables)
     target_compile_definitions(${target} PRIVATE
-      $<$<PLATFORM_ID:Linux>:_GNU_SOURCE>
+      $<$<PLATFORM_ID:Linux,Android>:_GNU_SOURCE>
       $<$<PLATFORM_ID:Darwin>:_DARWIN_C_SOURCE>
-      $<$<PLATFORM_ID:OpenBSD>:_BSD_SOURCE>)
+      $<$<PLATFORM_ID:OpenBSD>:_BSD_SOURCE>
+      $<$<PLATFORM_ID:NetBSD>:_NETBSD_SOURCE>)
   endif()
 endfunction()
 
@@ -63,11 +66,11 @@ endfunction()
 # --- The platform's backend ---------------------------------------------------------
 # The fixture is a shared library that calls back into the test, so that a
 # backtrace crosses the boundary between two modules.
-if(WIN32)
+if(WIN32 AND NOT MINGW)
   set(platform windows)
   set(platform_libraries "")
 else()
-  set(platform unix)
+  set(platform itanium)
   find_package(Threads REQUIRED)
   set(platform_libraries Threads::Threads ${CMAKE_DL_LIBS})
 endif()
@@ -79,8 +82,8 @@ libunwindtrail_tests_add(${platform}
 
 # --- The source adapter for <unwind.h> ------------------------------------------------
 libunwindtrail_tests_add(example SOURCES example/driver.c LIBRARIES unwindtrail::itanium)
-libunwindtrail_tests_add(itanium SOURCES itanium/driver.c LIBRARIES unwindtrail::itanium)
-libunwindtrail_tests_add(itanium-gcc SOURCES itanium/driver.c LIBRARIES unwindtrail::itanium
+libunwindtrail_tests_add(adapter SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium)
+libunwindtrail_tests_add(adapter-gcc SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium
   DEFINITIONS LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
 
 # --- stacktrail as a user ---------------------------------------------------------

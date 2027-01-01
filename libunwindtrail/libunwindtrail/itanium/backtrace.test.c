@@ -4,7 +4,7 @@
 
 #include <libunwindtrail/details/platform_config.h>
 #include <libunwindtrail/libunwindtrail.h>
-#include <libunwindtrail/private/unix_features.h>
+#include <libunwindtrail/private/itanium_features.h>
 
 #include <support/check.h>
 
@@ -52,8 +52,8 @@ static void test_enclosing_function(void) {
 }
 
 int main(void) {
-  // What is tested: the Unix backend against the features that the
-  //   configuration found in the unwinder (unix_features.h).
+  // What is tested: the backend for <unwind.h> against the features that the
+  //   configuration found in the unwinder (itanium_features.h).
   // Success criteria: exactly the capability bits of the features found are
   //   set, never the Windows-only one, and the lookup of a function accepts
   //   its first byte and rejects addresses that the correction for the

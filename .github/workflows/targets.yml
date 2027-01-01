@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+# Builds and tests the package for targets that need an emulator or a compiler
+# from another server: Linux on riscv64 and ppc64le (QEMU), Android (the
+# emulator of its SDK), and Intel's icx. A workflow of its own, and not part of
+# the required check "Build", for the same reason as the workflow "BSD": other
+# servers must not block a pull request here.
+
+name: Targets
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', mkdocs.yml]
+  pull_request:
+    paths-ignore: ['**.md', mkdocs.yml]
+  # Weekly: compilers and images change without a commit here.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  emulated:
+    name: Linux ${{ matrix.target }} (QEMU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: riscv64, packages: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross }
+          - { target: ppc64le, packages: gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
+    env:
+      PACKAGES: ${{ matrix.packages }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        run: .github/scripts/apt-install.sh ninja-build qemu-user $PACKAGES
+
+      - name: Configure, build and test
+        run: .github/scripts/test-cross.sh "$TARGET"
+
+  android:
+    name: Android x86_64 (emulator)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Ninja
+        run: .github/scripts/apt-install.sh ninja-build
+
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Configure, build and test
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          arch: x86_64
+          script: ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" .github/scripts/test-cross.sh android
+
+  icx:
+    name: Linux (icx)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the compiler
+        run: |
+          curl -sSf --retry 3 https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+            | gpg --dearmor | sudo tee /usr/share/keyrings/oneapi.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi.gpg] https://apt.repos.intel.com/oneapi all main" \
+            | sudo tee /etc/apt/sources.list.d/oneapi.list
+          .github/scripts/apt-install.sh ninja-build intel-oneapi-compiler-dpcpp-cpp
+
+      # setvars.sh makes the runtime libraries of the compiler known; it reads
+      # variables that are not set.
+      - name: Configure, build and test
+        env:
+          CC: icx
+          CXX: icpx
+        run: |
+          set +u
+          source /opt/intel/oneapi/setvars.sh
+          icx --version
+          .github/scripts/test-platform.sh
