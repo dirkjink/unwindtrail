@@ -9,8 +9,8 @@
 
 #include <stdint.h>
 
-/* This is the actual compiler/runtime header, NOT the project shim.
- * The compat include path belongs exclusively to consumer targets. */
+// This is the actual compiler/runtime header, NOT the project shim.
+// The compat include path belongs exclusively to consumer targets.
 #include <unwind.h>
 
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS) && !LIBUNWINDTRAIL_IS(ABI_MINGW)
@@ -36,8 +36,8 @@ static_assert((int)_URC_FATAL_PHASE1_ERROR ==
 
 #if LIBUNWINDTRAIL_HAVE_LSDA
 static unwindtrail_ptr native_handler_data(const void *opaque) {
-  /* The pointer refers to a borrowed native context that remains live
-   * only inside this callback, including during a nested capture. */
+  // The pointer refers to a borrowed native context that remains live
+  // only inside this callback, including during a nested capture.
   return (unwindtrail_ptr)_Unwind_GetLanguageSpecificData(
       (struct _Unwind_Context *)opaque);
 }
@@ -111,8 +111,8 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
   frame.ip = (uintptr_t)_Unwind_GetIP(native);
 #endif
 
-  /* Don't ask a native provider for optional context metadata for the
-   * entry frame we hide, its zero-IP end marker, or an invalid PC. */
+  // Don't ask a native provider for optional context metadata for the
+  // entry frame we hide, its zero-IP end marker, or an invalid PC.
   uintptr_t lookup = 0;
   if (state->skip == 0 &&
       unwindtrail_lookup_pc(frame.ip, !frame.ip_before_instruction, &lookup)) {
@@ -127,24 +127,24 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
     frame.handler_state = native;
 #endif
 #if LIBUNWINDTRAIL_IS(CPU_X86_64)
-    /* Do not call _Unwind_GetGR for arbitrary historical registers:
-     * providers may abort/dereference unavailable saved locations.
-     * CFA is also NOT necessarily the architectural RSP. */
+    // Do not call _Unwind_GetGR for arbitrary historical registers:
+    // providers may abort/dereference unavailable saved locations.
+    // CFA is also NOT necessarily the architectural RSP.
     frame.registers[UNWINDTRAIL_X64_RIP] = frame.ip;
     frame.valid_registers = UINT32_C(1) << UNWINDTRAIL_X64_RIP;
 #endif
   }
 
-  /* Remember the user result in our state. Some native unwinders convert
-   * any callback stop into a fatal native return; never depend on that
-   * return code to recover the user's reason. */
+  // Remember the user result in our state. Some native unwinders convert
+  // any callback stop into a fatal native return; never depend on that
+  // return code to recover the user's reason.
   return unwindtrail_push_frame(state, &frame) ? _URC_NO_REASON
                                                : _URC_END_OF_STACK;
 }
 
-/* Invoke the native unwinder in EACH public entry (no helper frame and
- * no tail call). GCC/LLVM deliver their caller as the first callback.
- * Hide exactly that entry frame, leaving the public caller visible. */
+// Invoke the native unwinder in EACH public entry (no helper frame and
+// no tail call). GCC/LLVM deliver their caller as the first callback.
+// Hide exactly that entry frame, leaving the public caller visible.
 #define LIBUNWINDTRAIL_BACKTRACE_BODY(selected_policy)              \
   if (!callback) {                                                  \
     return UNWINDTRAIL_FATAL_PHASE1_ERROR;                          \
@@ -206,7 +206,7 @@ uint32_t unwindtrail_get_capabilities(void) {
   caps |= UNWINDTRAIL_CAP_FIND_ENCLOSING;
 #endif
 #if LIBUNWINDTRAIL_IS(CPU_X86_64)
-  caps |= UNWINDTRAIL_CAP_X64_GR; /* RIP only */
+  caps |= UNWINDTRAIL_CAP_X64_GR;  // RIP only
 #endif
   return caps;
 }

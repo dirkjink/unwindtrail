@@ -18,7 +18,7 @@ _Static_assert(_URC_FATAL_PHASE1_ERROR == 3 && _URC_END_OF_STACK == 5,
 static _Unwind_Reason_Code stop(struct _Unwind_Context *context, void *data) {
   unsigned *count = data;
   ++*count;
-  /* Explicit non-const ABI function pointer signatures. */
+  // Explicit non-const ABI function pointer signatures.
   _Unwind_Ptr (*get_ip)(struct _Unwind_Context *) = _Unwind_GetIP;
   _Unwind_Ptr (*get_ip_info)(struct _Unwind_Context *, int *) =
       _Unwind_GetIPInfo;
@@ -34,7 +34,7 @@ static _Unwind_Reason_Code stop(struct _Unwind_Context *context, void *data) {
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
   CHECK(get_gr(context, UNWINDTRAIL_X64_RSP) == sp);
 #else
-  /* Native CFA is not necessarily the architectural SP. */
+  // Native CFA is not necessarily the architectural SP.
   CHECK(get_gr(context, UNWINDTRAIL_X64_RSP) == 0);
 #endif
 #if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)

@@ -30,7 +30,7 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
   if (!frame) {
     return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
   }
-  /* Some native implementations call back once more at IP=0. */
+  // Some native implementations call back once more at IP=0.
   if (frame->ip == 0) {
     return push_stop(state, UNWINDTRAIL_END_OF_STACK);
   }
@@ -48,8 +48,8 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
   if (reason != UNWINDTRAIL_NO_REASON) {
     return push_stop(state, map_callback(reason, state->policy));
   }
-  /* A hard ceiling bounds work even if corrupted data keeps progressing.
-   * Do not silently report a complete trace at the ceiling. */
+  // A hard ceiling bounds work even if corrupted data keeps progressing.
+  // Do not silently report a complete trace at the ceiling.
   if (state->delivered == state->limit) {
     return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
   }
@@ -120,8 +120,8 @@ unwindtrail_reason_code unwindtrail_walk(
     if (result == UNWINDTRAIL_STEP_END) {
       return unwindtrail_push_finish(&push, true);
     }
-    /* A step reports the end by its result, so here an address of 0 is an
-     * error, and not the end marker of unwindtrail_push_frame(). */
+    // A step reports the end by its result, so here an address of 0 is an
+    // error, and not the end marker of unwindtrail_push_frame().
     if (result != UNWINDTRAIL_STEP_OK || frame.ip == 0 ||
         !unwindtrail_valid_sp(limits, frame.sp) || frame.sp <= previous_sp) {
       return UNWINDTRAIL_FATAL_PHASE1_ERROR;

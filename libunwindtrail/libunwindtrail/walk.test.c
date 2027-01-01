@@ -80,7 +80,7 @@ static void test_stop(void) {
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_NORMAL_STOP);
   CHECK(c.count == 1 && f.index == 1);
-  /* Also preserve END_OF_STACK returned by a libbacktrace-style callback. */
+  // Also preserve END_OF_STACK returned by a libbacktrace-style callback.
   f.index = 0;
   c = (collector){0, 1, UNWINDTRAIL_END_OF_STACK, 0};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
@@ -136,7 +136,7 @@ typedef struct handler_fixture {
   unsigned calls;
 } handler_fixture;
 static unwindtrail_ptr mock_handler_data(const void *opaque) {
-  /* The fixture is mutable; the context itself remains read-only. */
+  // The fixture is mutable; the context itself remains read-only.
   handler_fixture *fixture = (handler_fixture *)opaque;
   ++fixture->calls;
   return fixture->address;
@@ -166,12 +166,12 @@ static void test_recursion(void) {
 }
 static void test_bad_frames(void) {
   unwindtrail_context cases[] = {
-      frame(0x301, 0x1000), /* nonprogress */
-      frame(0x301, 0x0ff8), /* outside low limit */
-      frame(0x301, 0x9008), /* outside high limit */
-      frame(0x301, 0x1011), /* unaligned */
-      frame(1, 0x1010),     /* return address would normalize to zero */
-      frame(0, 0x1010)      /* invalid OK step */
+      frame(0x301, 0x1000),  // nonprogress
+      frame(0x301, 0x0ff8),  // outside low limit
+      frame(0x301, 0x9008),  // outside high limit
+      frame(0x301, 0x1011),  // unaligned
+      frame(1, 0x1010),      // return address would normalize to zero
+      frame(0, 0x1010)       // invalid OK step
   };
   for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
     fixture f = {&cases[i], 1, 0, UNWINDTRAIL_STEP_END};
@@ -181,7 +181,7 @@ static void test_bad_frames(void) {
           UNWINDTRAIL_FATAL_PHASE1_ERROR);
     CHECK(c.count == 0);
   }
-  /* A backward step after a valid frame is rejected. */
+  // A backward step after a valid frame is rejected.
   unwindtrail_context frames[] = {frame(0x301, 0x1020), frame(0x401, 0x1010)};
   fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
   collector c = {0};

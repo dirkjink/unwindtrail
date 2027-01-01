@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Unlike assert(), checks remain active in optimized Release builds. */
+// Unlike assert(), checks remain active in optimized Release builds.
 #define CHECK(expr)                                                            \
   do {                                                                         \
     if (!(expr)) {                                                             \
