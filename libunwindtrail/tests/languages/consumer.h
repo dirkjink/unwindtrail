@@ -17,6 +17,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <unwind.h>
 
 static unwindtrail_reason_code consumer_frame(unwindtrail_context *frame,
@@ -52,5 +53,5 @@ static void consumer_run(void) {
   CHECK(_Unwind_FindEnclosingFunction(NULL) == NULL);
   CHECK(unwindtrail_find_enclosing_function(NULL) == NULL);
   (void)unwindtrail_get_capabilities();
-  CHECK(sizeof LIBUNWINDTRAIL_VERSION_STR > 1);
+  CHECK(strlen(LIBUNWINDTRAIL_VERSION_STR) > 0);
 }

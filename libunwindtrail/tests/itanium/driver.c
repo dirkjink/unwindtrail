@@ -275,9 +275,10 @@ static void test_signal(void) {
       test_region(TEST_FUNCTION_ADDRESS(signal_fn, interrupted_outer));
   CHECK(inner && outer && inner != outer);
   CHECK(signal_trace.count >= 2);
+  // By the address itself: if the unwinder does not mark it, the address minus
+  // 1 can be in another function.
   size_t at = 0;
-  while (at < signal_trace.count &&
-         test_region(signal_trace.lookup[at]) != inner) {
+  while (at < signal_trace.count && test_region(signal_trace.ip[at]) != inner) {
     ++at;
   }
 #  if LIBUNWINDTRAIL_IS(OS_MACOS) || LIBUNWINDTRAIL_IS(OS_OPENBSD) || \

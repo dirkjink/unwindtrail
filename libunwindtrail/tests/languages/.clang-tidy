@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+# These programs are written in what C99 and C++98 have in common, so checks
+# that ask for newer or other C++ do not fit.
+InheritParentConfig: true
+Checks: "-cppcoreguidelines-*,-modernize-*"
