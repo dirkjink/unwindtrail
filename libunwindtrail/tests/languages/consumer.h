@@ -8,6 +8,8 @@
 // have in common. driver.c and driver.cpp compile it in these languages.
 // <unwind.h> is the one of unwindtrail::itanium.
 
+// Programs may include this one to find out whether the target is supported.
+#include <libunwindtrail/details/platform_config.h>
 #include <libunwindtrail/libunwindtrail.h>
 #include <libunwindtrail/version.h>
 

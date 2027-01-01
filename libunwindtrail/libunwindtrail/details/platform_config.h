@@ -5,8 +5,12 @@
 #pragma once
 
 /// \file
-/// \brief Internal: what the compiler and the platform are. Installed because
-/// `itanium.h` needs it; no part of the API.
+/// \brief Compiles only if the library supports the target.
+///
+/// A build that has another solution for other targets can include this header
+/// in a compile check. That, and the path of the header, are part of the API.
+/// The macros in it are not: they are internal, and installed because
+/// `itanium.h` needs them.
 
 // The one file of libunwindtrail that tests the macros the compiler and the
 // platform predefine (_WIN32, __linux__, _MSC_VER, __x86_64__, ...), rule
