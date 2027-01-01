@@ -7,6 +7,7 @@
 #include <libunwindtrail/private/itanium_features.h>
 #include <libunwindtrail/private/walk.h>
 
+#include <stddef.h>
 #include <stdint.h>
 
 // The header of the compiler, not the adapter of this library: only programs
@@ -48,6 +49,13 @@ typedef struct itanium_walk {
   unwindtrail_push_state push;
   uintptr_t last_region;  // the answer of the unwinder for the last frame
 } itanium_walk;
+#if LIBUNWINDTRAIL_IS(CPU_PPC64LE)
+// At a frame without unwind data, GCC for POWER takes the argument of the
+// callback for a structure of glibc. If its third word equals the CFA of the
+// frame, GCC writes through its first. The policy, 0 or 1, never does.
+static_assert(offsetof(itanium_walk, push.policy) == 2 * sizeof(void *),
+              "GCC for POWER reads this word as a CFA");
+#endif
 
 #if LIBUNWINDTRAIL_HAVE_REGION_START
 // The region that contains lookup, an address in the code of the frame.

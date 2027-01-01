@@ -314,7 +314,10 @@ static void test_without_tables(void) {
   // The unwinder of GCC reports the function and ends there. Some compilers
   // write tables in spite of the options; then the walk is a normal one.
   CHECK(!LIBUNWINDTRAIL_IS(CPU_ARM));
-  CHECK(result == UNWINDTRAIL_END_OF_STACK);
+  // Only GCC for POWER tells such an end from that of the stack.
+  CHECK(result == UNWINDTRAIL_END_OF_STACK ||
+        (LIBUNWINDTRAIL_IS(CPU_PPC64LE) &&
+         result == UNWINDTRAIL_FATAL_PHASE1_ERROR));
   if ((unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) &&
       !unwindtrail_find_enclosing_function((void *)r.lookup[0])) {
     CHECK(r.count == 1);

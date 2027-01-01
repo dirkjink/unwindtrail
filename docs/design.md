@@ -107,7 +107,8 @@ that processor, which the library does not support.
    already recorded user stop or terminal marker takes precedence.
    LLVM's unwinder reports an error as the end of the stack, and both do so at
    code without unwind data. The backend cannot tell these apart, except for a
-   walk without any frame, which is an error.
+   walk without any frame, which is an error. GCC for POWER has a result of its
+   own for code without unwind data (_URC_NORMAL_STOP); there it is an error.
    GCC for 32-bit ARM reports the end of the stack as _URC_FAILURE, like an
    error, and that counts as the end.
    No further callbacks are delivered after stop. Return-IP adjustment

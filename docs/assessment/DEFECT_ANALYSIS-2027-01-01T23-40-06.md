@@ -171,7 +171,7 @@ None found within the reviewed scope.
   - **Impact** — Findings 1 and 2 pass every CI run unnoticed.
   - **Rating rationale** — The gap conceals two confirmed defects; the fixture that would close it exists already.
   - **Fix strategy** — Run the existing case on every system of the backend and state the expected result, number of frames and region for each unwinder.
-  - **Status (2027-01-01)** — Closed in `05d2333`. The case runs on every system of the backend. Before the fixes it failed with the unwinder of GCC (finding 1) and that of LLVM (finding 2).
+  - **Status (2027-01-01)** — Closed in `05d2333`. The case runs on every system of the backend. Before the fixes it failed with the unwinder of GCC (finding 1) and that of LLVM (finding 2). On ppc64le it showed in CI that GCC reports such a frame with a result of its own, so the walk is an error there.
 
 ### 🟢 Low
 
