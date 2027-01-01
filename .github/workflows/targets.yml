@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MIT
 
 # Builds and tests the package for targets that need an emulator or a compiler
-# from another server: Linux on riscv64 and ppc64le (QEMU), Android (the
-# emulator of its SDK), and Intel's icx. A workflow of its own, and not part of
+# from another server: Linux on armhf, i386, riscv64 and ppc64le (QEMU), Android
+# (the emulator of its SDK), and Intel's icx. A workflow of its own, and not part of
 # the required check "Build", for the same reason as the workflow "BSD": other
 # servers must not block a pull request here.
 
@@ -41,6 +41,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { target: armhf, packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross }
+          - { target: i386, packages: gcc-i686-linux-gnu libc6-dev-i386-cross }
           - { target: riscv64, packages: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross }
           - { target: ppc64le, packages: gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
     env:

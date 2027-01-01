@@ -88,6 +88,11 @@ that processor, which the library does not support.
    _Unwind_GetLanguageSpecificData answer for the frame before the current
    one during a backtrace. There the region comes from
    RtlLookupFunctionEntry, and the LSDA is reported as not available.
+   32-bit ARM has unwind tables of its own (ARM EHABI). During a backtrace,
+   _Unwind_GetCFA of GCC reads a variable that was never set there, so the
+   stack pointer of the frame (register 13) is used. The LSDA is reported as
+   not available, because frames without one get an address too. The linker
+   merges neighboring functions with equal unwind data into one region.
 4. The push core hides the wrapper and zero-IP terminal markers,
    rejects a return PC that would normalize to zero, caps delivered
    frames at 4,096, and stores the user callback's reason independently
@@ -95,6 +100,8 @@ that processor, which the library does not support.
    simultaneous threads use only local state.
 5. Native provider errors lead to a fatal phase-1 result, unless an
    already recorded user stop or terminal marker takes precedence.
+   GCC for 32-bit ARM reports the end of the stack as _URC_FAILURE, like an
+   error; it counts as the end if at least one frame was delivered.
    No further callbacks are delivered after stop. Return-IP adjustment
    is solely the consumer's responsibility.
 6. Optional enclosing lookup uses the calibrated exact-PC adjustment;

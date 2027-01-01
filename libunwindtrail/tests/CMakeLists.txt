@@ -118,6 +118,13 @@ add_test(NAME libunwindtrail-tests.stacktrail-selection
 
 # The build tree has no package to find, so only against the installation.
 if(PROJECT_IS_TOP_LEVEL)
+  # Arguments in CC, such as -m32, belong to the compiler: without them the
+  # project would not accept the installed package.
+  set(compiler_arguments "")
+  if(CMAKE_C_COMPILER_ARG1)
+    string(STRIP "${CMAKE_C_COMPILER_ARG1}" compiler_arguments)
+    set(compiler_arguments "-DCMAKE_C_FLAGS=${compiler_arguments}")
+  endif()
   # What is tested: the same module, asked for unwindtrail, in a project that
   #   finds the installed package.
   # Success criteria: the project configures: both link checks of stacktrail
@@ -132,6 +139,7 @@ if(PROJECT_IS_TOP_LEVEL)
       -A "${CMAKE_GENERATOR_PLATFORM}"
       -T "${CMAKE_GENERATOR_TOOLSET}"
       -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+      ${compiler_arguments}
       -Dlibunwindtrail_DIR=${libunwindtrail_DIR}
       -DCMAKE_TRY_COMPILE_CONFIGURATION=$<CONFIG>)
 endif()

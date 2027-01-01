@@ -22,7 +22,7 @@
 #  include <pthread.h>
 #endif
 
-/* Function-pointer representation on the targeted x86-64/AArch64 ABIs
+/* Function-pointer representation on the targeted ABIs
  * permits address inspection. memcpy avoids a non-ISO cast. */
 static inline uintptr_t test_function_address(const void *storage,
                                               size_t size) {

@@ -40,6 +40,17 @@ static bool read_bytes(struct reader *input, void *value, size_t size) {
   return true;
 }
 
+// An address takes 8 bytes of the input on every processor, so that the corpus
+// means the same with 32-bit pointers; those take the lower half.
+static bool read_address(struct reader *input, uintptr_t *address) {
+  uint64_t value = 0;
+  if (!read_bytes(input, &value, sizeof value)) {
+    return false;
+  }
+  *address = (uintptr_t)value;
+  return true;
+}
+
 static void require(bool condition) {
   if (!condition) {
     abort();
@@ -57,8 +68,8 @@ static unwindtrail_step_result step(void *state, unwindtrail_context *frame) {
     return UNWINDTRAIL_STEP_ERROR;
   }
   frame->ip_before_instruction = (kind & 1U) != 0;
-  if (!read_bytes(&walk->input, &frame->ip, sizeof frame->ip) ||
-      !read_bytes(&walk->input, &frame->sp, sizeof frame->sp)) {
+  if (!read_address(&walk->input, &frame->ip) ||
+      !read_address(&walk->input, &frame->sp)) {
     return UNWINDTRAIL_STEP_END;
   }
   // Most stack pointers of a random input are invalid; bring some closer.
@@ -88,8 +99,7 @@ static void check_ranges(struct reader input) {
   uintptr_t base = 0;
   uintptr_t pc = 0;
   uint32_t rva[2] = {0};
-  if (!read_bytes(&input, &base, sizeof base) ||
-      !read_bytes(&input, &pc, sizeof pc) ||
+  if (!read_address(&input, &base) || !read_address(&input, &pc) ||
       !read_bytes(&input, rva, sizeof rva)) {
     return;
   }

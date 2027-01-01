@@ -9,6 +9,8 @@ tested only if the tests ran on it.
 | Linux x86-64 | Intel icx 2026.3 | CI | all tests passed |
 | Linux arm64 | GCC 13, Clang 18 | CI | all tests passed |
 | Linux arm64 | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
+| Linux x86 (i386) | GCC 13 | manual | all tests passed, in the emulator QEMU and directly on an x86-64 kernel (`06092e8`, 2027-01-01) |
+| Linux ARM (armhf) | GCC 13, Clang 18 | manual | all tests passed in the emulator QEMU (`b615f67`, 2027-01-01) |
 | Linux riscv64, ppc64le | GCC 13 | CI | all tests passed in the emulator QEMU |
 | Linux riscv64, ppc64le | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
 | Android x86-64 | Clang 21 (NDK 30) | CI | all tests passed in the emulator of the Android SDK |
@@ -18,6 +20,8 @@ tested only if the tests ran on it.
 | FreeBSD 14.4, x86-64 | Clang 19 | CI | all tests passed |
 | OpenBSD 8.0, NetBSD 11.1, x86-64 | Clang 22 | CI | all tests passed |
 | DragonFly BSD 6.4.2, x86-64 | GCC 14 | CI | all tests passed |
+| FreeBSD 14.4, x86 (32-bit programs on x86-64) | Clang 19 | manual | all tests passed in a virtual machine (`f06ff2b`, 2027-01-01) |
+| NetBSD 11.1, x86 (i386) | Clang 22 | manual | all tests passed in a virtual machine (`f06ff2b`, 2027-01-01) |
 | BSDs on arm64 | | | not built |
 | Windows x64 | MSVC 19.44 | CI | all tests passed |
 | Windows x64 | clang-cl 19 | CI | all tests passed |

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New: 32-bit x86 (i386) on Linux with GCC, and on FreeBSD and NetBSD.
+  No register can be read there.
+- New: Linux on 32-bit ARM (armhf). Programs need `-funwind-tables`. The
+  language-specific data and the registers are not available there.
+
 ## 0.4.0
 
 The project follows the template
