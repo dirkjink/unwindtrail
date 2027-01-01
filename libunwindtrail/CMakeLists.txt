@@ -240,6 +240,19 @@ endfunction()
 libunwindtrail_add_unit_test(libunwindtrail/walk.test.c)
 libunwindtrail_add_unit_test(libunwindtrail/push.test.c)
 
+if(libunwindtrail_unit_tests AND UNIX)
+  # What is tested: which functions of others the built library calls.
+  # Success criteria: only those of the unwinder, and those that copy or clear
+  #   memory (cmake/libunwindtrail-check-calls.cmake).
+  # Why it matters: on Unix the library promises to allocate no memory and to
+  #   take no lock. Programs take a backtrace in a signal handler, where
+  #   either can block forever, but only now and then, so no run shows it.
+  add_test(NAME libunwindtrail.calls
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIBRARY=$<TARGET_FILE:libunwindtrail>
+      -DUNDERSCORE=$<BOOL:${APPLE}>
+      -P ${PROJECT_SOURCE_DIR}/cmake/libunwindtrail-check-calls.cmake)
+endif()
+
 # The unchanged sources of stacktrail that walk the stack, on the core of
 # this library with a deterministic backend: once per way to read the
 # callback result (LLVM, GCC on Windows) and with and without

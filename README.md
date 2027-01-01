@@ -145,8 +145,11 @@ programs that use the same one.
 - Only the current thread, and only reading.
 - Inlined functions and tail calls have no frame of their own. A walk ends
   early at code without unwind data.
-- Not safe in signal handlers, in a crash handler, under the loader lock or
-  without memory. A damaged stack can still crash the unwinder.
+- Signal handlers: on Unix, the library itself allocates no memory and takes no lock.
+  Whether a backtrace is safe there depends only on the unwinder of the system, which
+  can do both, above all in the first backtrace: take one before, outside the handler.
+- Not safe on Windows in a crash handler or under the loader lock. A damaged stack can
+  crash the unwinder on every system.
 - On 32-bit ARM, compilers write no unwind data for C unless told to: compile the
   program with `-funwind-tables`. There, a walk that stops early for lack of
   such data cannot be told from one that failed; only if it reaches no frame at

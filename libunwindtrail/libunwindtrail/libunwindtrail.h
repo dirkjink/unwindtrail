@@ -132,6 +132,11 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 
 /// \brief Walks the stack of the current thread. The first frame is the
 /// caller of this function.
+///
+/// On Unix, the library itself allocates no memory and takes no lock, in this
+/// and in every other function. So whether it can be called in a signal handler
+/// depends only on the unwinder of the system and on the callback. On Windows,
+/// also with MinGW, do not call it there.
 /// \param callback receives each frame
 /// \param user_data is passed to the callback unchanged
 /// \return the result with which the callback stopped the walk,

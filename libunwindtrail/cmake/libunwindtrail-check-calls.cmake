@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 unwindtrail contributors
+#
+# SPDX-License-Identifier: MIT
+
+# Passes only if the static library calls nothing but the unwinder and functions
+# that copy or clear memory: then its own code neither allocates memory nor takes
+# a lock. For the test libunwindtrail.calls in the package's CMakeLists.txt.
+#
+#   cmake -DNM=<nm> -DLIBRARY=<static library> -DUNDERSCORE=<ON|OFF>
+#         -P libunwindtrail-check-calls.cmake
+#
+# UNDERSCORE: the system puts an underscore before every name (macOS).
+execute_process(
+  COMMAND "${NM}" -u "${LIBRARY}"
+  RESULT_VARIABLE result
+  OUTPUT_VARIABLE output
+  ERROR_VARIABLE error)
+if(NOT result STREQUAL "0")
+  message(FATAL_ERROR "${NM} failed: ${error}")
+endif()
+
+set(unwinder_found OFF)
+set(unexpected "")
+string(REGEX REPLACE "\r?\n" ";" lines "${output}")
+foreach(line IN LISTS lines)
+  # "  U name" or "name"; "walk.c.o:" starts the list of an object file.
+  if(line MATCHES ":$" OR NOT line MATCHES "([^ \t]+)[ \t]*$")
+    continue()
+  endif()
+  set(name "${CMAKE_MATCH_1}")
+  if(UNDERSCORE)
+    string(REGEX REPLACE "^_" "" name "${name}")
+  endif()
+  if(name STREQUAL "_Unwind_Backtrace")
+    set(unwinder_found ON)
+  endif()
+  # Two underscores or a dot: what the compiler adds by itself, for example to
+  # protect the stack, for a sanitizer or for the coverage.
+  if(NOT name MATCHES "^(_Unwind_|unwindtrail_|__|\\.)" AND
+     NOT name MATCHES "^(memcpy|memmove|memset|bzero|_GLOBAL_OFFSET_TABLE_)$")
+    list(APPEND unexpected "${name}")
+  endif()
+endforeach()
+if(NOT unwinder_found)
+  message(FATAL_ERROR "No call of _Unwind_Backtrace() found in ${LIBRARY}: the check reads the "
+                      "output of ${NM} wrongly:\n${output}")
+endif()
+if(unexpected)
+  list(REMOVE_DUPLICATES unexpected)
+  message(FATAL_ERROR "${LIBRARY} calls: ${unexpected}\nOn Unix, the library promises to allocate "
+                      "no memory and to take no lock (libunwindtrail.h, unwindtrail_backtrace()).")
+endif()
+message(STATUS "${LIBRARY} calls only the unwinder")
