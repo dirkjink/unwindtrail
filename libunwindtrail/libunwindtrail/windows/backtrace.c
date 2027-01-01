@@ -263,7 +263,6 @@ static unwindtrail_step_result step_impl(unwindtrail_x64_state *state,
   state->return_address = !machine_frame;
   snapshot(state, frame);
   frame->region_start = caller.begin;
-  frame->image_base = caller.entry ? (uintptr_t)caller.base : 0;
   return UNWINDTRAIL_STEP_OK;
 }
 
@@ -316,7 +315,7 @@ void *unwindtrail_find_enclosing_function(void *pc) {
 uint32_t unwindtrail_get_capabilities(void) {
   uint32_t caps = UNWINDTRAIL_CAP_CFA | UNWINDTRAIL_CAP_REGION_START |
                   UNWINDTRAIL_CAP_LSDA | UNWINDTRAIL_CAP_FIND_ENCLOSING |
-                  UNWINDTRAIL_CAP_X64_GR | UNWINDTRAIL_CAP_TEXT_REL_BASE;
+                  UNWINDTRAIL_CAP_X64_GR;
   if (unwindtrail_resolve_unwind2()) {
     caps |= UNWINDTRAIL_CAP_IP_INFO;
   }

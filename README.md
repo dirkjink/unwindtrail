@@ -72,7 +72,6 @@ to look up the function or line, use the address minus 1, unless
 | `unwindtrail_get_region_start` | `_Unwind_GetRegionStart` | yes | if the unwinder has it |
 | `unwindtrail_get_language_specific_data` | `_Unwind_GetLanguageSpecificData` | data of the handler, no LSDA | LSDA, if the unwinder has it; not with MinGW or on 32-bit ARM |
 | `unwindtrail_find_enclosing_function` | `_Unwind_FindEnclosingFunction` | yes | if the unwinder has it |
-| `unwindtrail_get_text_rel_base` | `_Unwind_GetTextRelBase` (GCC mode) | base of the module | no |
 | `unwindtrail_get_capabilities` | | yes | yes |
 
 What is not available gives 0 or null, and `unwindtrail_get_capabilities()`
@@ -146,8 +145,11 @@ programs that use the same one.
 - Only the current thread, and only reading.
 - Inlined functions and tail calls have no frame of their own. A walk ends
   early at code without unwind data.
-- Not safe in signal handlers, in a crash handler, under the loader lock or
-  without memory. A damaged stack can still crash the unwinder.
+- Signal handlers: on Unix, the library itself allocates no memory and takes no lock.
+  Whether a backtrace is safe there depends only on the unwinder of the system, which
+  can do both, above all in the first backtrace: take one before, outside the handler.
+- Not safe on Windows in a crash handler or under the loader lock. A damaged stack can
+  crash the unwinder on every system.
 - On 32-bit ARM, compilers write no unwind data for C unless told to: compile the
   program with `-funwind-tables`. There, a walk that stops early for lack of
   such data cannot be told from one that failed; only if it reaches no frame at
@@ -164,6 +166,8 @@ programs that use the same one.
 - [Decision 0001](docs/decisions/0001-adopt-cmake-canonical.md): the project
   follows the template [cmake-canonical](https://github.com/dirkjink/cmake-canonical),
   and where it differs
+- [Decision 0002](docs/decisions/0002-extent-of-the-api.md): which functions of
+  `<unwind.h>` the library has
 
 The rules are in the [specification](https://dirkjink.github.io/cmake-canonical/spec/) of the template,
 the most important ones in [CONVENTION.md](CONVENTION.md). How to contribute:

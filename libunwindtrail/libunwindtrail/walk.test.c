@@ -34,7 +34,6 @@ static unwindtrail_context frame(uintptr_t ip, uintptr_t sp) {
   result.ip = ip;
   result.sp = sp;
   result.region_start = 0x200;
-  result.image_base = 0x100;
   result.registers[UNWINDTRAIL_X64_RIP] = ip;
   result.registers[UNWINDTRAIL_X64_RSP] = sp;
   result.registers[UNWINDTRAIL_X64_RBX] = 0;
@@ -230,8 +229,6 @@ static void test_accessors(void) {
   CHECK(unwindtrail_get_ip_info(&ctx, &before) == 0x301 && before == 1);
   CHECK(unwindtrail_get_cfa(&ctx) == 0x1010);
   CHECK(unwindtrail_get_region_start(&ctx) == 0x200);
-  CHECK(unwindtrail_get_text_rel_base(&ctx) == 0x100);
-  CHECK(unwindtrail_get_text_rel_base(NULL) == 0);
   CHECK(unwindtrail_get_gr(&ctx, UNWINDTRAIL_X64_RIP) == 0x301);
   uintptr_t value = 123;
   CHECK(unwindtrail_try_get_gr(&ctx, UNWINDTRAIL_X64_RBX, &value) &&

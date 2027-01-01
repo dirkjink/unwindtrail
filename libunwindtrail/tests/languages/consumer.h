@@ -38,7 +38,6 @@ static unwindtrail_reason_code consumer_frame(unwindtrail_context *frame,
   CHECK(_Unwind_GetRegionStart(frame) == unwindtrail_get_region_start(frame));
   CHECK((uintptr_t)_Unwind_GetLanguageSpecificData(frame) ==
         unwindtrail_get_language_specific_data(frame));
-  (void)unwindtrail_get_text_rel_base(frame);
   return UNWINDTRAIL_NORMAL_STOP;
 }
 

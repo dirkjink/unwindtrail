@@ -69,7 +69,7 @@ unwinder has them; where they behave differently is on the page
 | _Unwind_GetIPInfo (LSB/GCC) | Available | Real machine-frame flag when RtlVirtualUnwind2 reports it; legacy fallback 0 |
 | _Unwind_FindEnclosingFunction (LSB/GCC) | Available | Exact PC in a valid runtime-function range; no symbols/leaf function extent |
 | _Unwind_Resume_or_Rethrow (LSB/GCC) | Not offered | Real exception continuation |
-| _Unwind_GetTextRelBase (GCC extension) | As in GCC SEH | Runtime-function image base; zero without metadata, GCC source mode only for alias |
+| _Unwind_GetTextRelBase (GCC extension) | Not offered | Only Windows had an answer, the base address of the module ([decision 0002](decisions/0002-extent-of-the-api.md)) |
 | _Unwind_GetDataRelBase (GCC extension) | Always 0, as in GCC SEH | Zero in opt-in GCC shim, as GCC SEH does; LLVM does not implement these relative-base operations generically |
 | _Unwind_Find_FDE / _Unwind_Find_registered_FDE / __register_frame family | Not offered | DWARF FDE structure/registration; PE runtime-function entries are not FDEs |
 | _Unwind_Exception / _Unwind_Action / _Unwind_Stop_Fn / personality / __cxa_* | Not offered | Actual EH types and protocols |
@@ -80,7 +80,7 @@ tracing functions have native counterparts. All are **source** adapters
 equivalents. The other six original Level I functions and the LSB
 exception-resume extension cannot be honestly offered as read-only
 operations. Full Itanium Level I conformance is neither claimed nor a
-goal. `unwindtrail_get_text_rel_base` is an additional PE-oriented query.
+goal.
 The GCC mode is not a binary shim or a complete behavior clone.
 
 ## Deliberate incompatibilities and known limits
@@ -98,7 +98,7 @@ The GCC mode is not a binary shim or a complete behavior clone.
   attempts a bounded leaf fallback and suppresses the zero-IP callback.
   Its region and handler data belong to the reported frame, not the
   previous frame's descriptor. GCC mode only selects the specified
-  callback-result/LSDA/relative-base conventions.
+  callback-result/LSDA/data-relative-base conventions.
 - RtlVirtualUnwind2 is resolved dynamically (Win11/Server2022+ per Microsoft);
   if absent, older OS support uses RtlVirtualUnwind with weaker safety
   checks and no machine-frame flag. Neither path bypasses the project's

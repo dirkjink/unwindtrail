@@ -27,7 +27,6 @@ static void test_capabilities(void) {
   for (size_t i = 0; i < sizeof features / sizeof features[0]; ++i) {
     CHECK(((caps & features[i].bit) != 0) == features[i].available);
   }
-  CHECK((caps & UNWINDTRAIL_CAP_TEXT_REL_BASE) == 0);
 }
 
 // The addresses at the edges of the correction LIBUNWINDTRAIL_FIND_PC_BIAS.

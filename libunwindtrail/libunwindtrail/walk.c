@@ -179,8 +179,3 @@ unwindtrail_ptr unwindtrail_get_language_specific_data(
              ? context->handler_data(context->handler_state)
              : 0;
 }
-
-unwindtrail_ptr unwindtrail_get_text_rel_base(
-    const unwindtrail_context *context) {
-  return context ? context->image_base : 0;
-}

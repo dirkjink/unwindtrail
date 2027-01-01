@@ -112,7 +112,10 @@ that processor, which the library does not support.
 
 The backend does not manufacture reliable register values, promise
 to recover every frame, or perform a native unwinder's exception phases.
-No signal-safety or corrupted-stack safety guarantee is made.
+The backend keeps its state on the stack, allocates no memory and takes no
+lock; the test `libunwindtrail.calls` checks that the library calls only the
+unwinder. What the unwinder does is outside its control, so there is no
+guarantee for signal handlers as a whole, nor for a corrupted stack.
 
 ## ABI boundaries
 
