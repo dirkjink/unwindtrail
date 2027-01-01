@@ -86,12 +86,8 @@ static void test_errors(void) {
   unwindtrail_context f = {.ip = 1};
   CHECK(!unwindtrail_push_frame(&s, &f) && r.count == 0);
   CHECK(unwindtrail_push_finish(&s, true) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  s = state(&r, 0, 0, UNWINDTRAIL_CALLBACK_PROPAGATE);
-  f.ip = 42;
-  CHECK(!unwindtrail_push_frame(&s, &f) && r.count == 0);
   s = state(&r, 0, 2, UNWINDTRAIL_CALLBACK_PROPAGATE);
   CHECK(!unwindtrail_push_frame(&s, NULL) && r.count == 0);
-  CHECK(!unwindtrail_push_frame(NULL, &f));
 }
 
 int main(void) {

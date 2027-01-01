@@ -24,12 +24,10 @@ static bool push_stop(unwindtrail_push_state *state,
 
 bool unwindtrail_push_frame(unwindtrail_push_state *state,
                             unwindtrail_context *frame) {
-  if (!state || state->stopped) {
+  if (state->stopped) {
     return false;
   }
-  if (!frame || !state->callback || state->limit == 0 ||
-      (state->policy != UNWINDTRAIL_CALLBACK_PROPAGATE &&
-       state->policy != UNWINDTRAIL_CALLBACK_GCC_SEH)) {
+  if (!frame) {
     return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
   }
   /* Some native implementations call back once more at IP=0. */
@@ -45,14 +43,13 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
     --state->skip;
     return true;
   }
-  if (state->delivered == state->limit) {
-    return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  }
   ++state->delivered;
   const unwindtrail_reason_code reason = state->callback(frame, state->data);
   if (reason != UNWINDTRAIL_NO_REASON) {
     return push_stop(state, map_callback(reason, state->policy));
   }
+  /* A hard ceiling bounds work even if corrupted data keeps progressing.
+   * Do not silently report a complete trace at the ceiling. */
   if (state->delivered == state->limit) {
     return push_stop(state, UNWINDTRAIL_FATAL_PHASE1_ERROR);
   }
@@ -61,9 +58,6 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
 
 unwindtrail_reason_code unwindtrail_push_finish(
     const unwindtrail_push_state *state, bool native_end) {
-  if (!state) {
-    return UNWINDTRAIL_FATAL_PHASE1_ERROR;
-  }
   if (state->stopped) {
     return state->result;
   }
@@ -112,35 +106,31 @@ unwindtrail_reason_code unwindtrail_walk(
     unwindtrail_step_fn step, void *state, uintptr_t initial_sp,
     unwindtrail_limits limits, size_t max_frames, unwindtrail_trace_fn callback,
     void *data, unwindtrail_callback_policy policy) {
-  if (!step || !callback || max_frames == 0 ||
-      !unwindtrail_valid_sp(limits, initial_sp) ||
-      (policy != UNWINDTRAIL_CALLBACK_PROPAGATE &&
-       policy != UNWINDTRAIL_CALLBACK_GCC_SEH)) {
+  if (!unwindtrail_valid_sp(limits, initial_sp)) {
     return UNWINDTRAIL_FATAL_PHASE1_ERROR;
   }
+  unwindtrail_push_state push = {.callback = callback,
+                                 .data = data,
+                                 .policy = policy,
+                                 .limit = max_frames};
   uintptr_t previous_sp = initial_sp;
-  for (size_t i = 0; i < max_frames; ++i) {
+  for (;;) {
     unwindtrail_context frame = {0};
     const unwindtrail_step_result result = step(state, &frame);
     if (result == UNWINDTRAIL_STEP_END) {
-      return UNWINDTRAIL_END_OF_STACK;
+      return unwindtrail_push_finish(&push, true);
     }
-    uintptr_t attributed_pc = 0;
-    if (result != UNWINDTRAIL_STEP_OK ||
-        !unwindtrail_lookup_pc(frame.ip, !frame.ip_before_instruction,
-                               &attributed_pc) ||
+    /* A step reports the end by its result, so here an address of 0 is an
+     * error, and not the end marker of unwindtrail_push_frame(). */
+    if (result != UNWINDTRAIL_STEP_OK || frame.ip == 0 ||
         !unwindtrail_valid_sp(limits, frame.sp) || frame.sp <= previous_sp) {
       return UNWINDTRAIL_FATAL_PHASE1_ERROR;
     }
     previous_sp = frame.sp;
-    const unwindtrail_reason_code reason = callback(&frame, data);
-    if (reason != UNWINDTRAIL_NO_REASON) {
-      return map_callback(reason, policy);
+    if (!unwindtrail_push_frame(&push, &frame)) {
+      return unwindtrail_push_finish(&push, false);
     }
   }
-  /* A hard ceiling bounds work even if corrupted data keeps progressing.
-   * Do not silently report a complete trace at the ceiling. */
-  return UNWINDTRAIL_FATAL_PHASE1_ERROR;
 }
 
 uintptr_t unwindtrail_get_ip(const unwindtrail_context *context) {

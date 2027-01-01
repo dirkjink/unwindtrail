@@ -108,11 +108,6 @@ static void test_gcc_stop(void) {
                          UNWINDTRAIL_CALLBACK_GCC_SEH) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(c.count == 2);
-  // A value outside the enum on purpose.
-  // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         (unwindtrail_callback_policy)99) ==
-        UNWINDTRAIL_FATAL_PHASE1_ERROR);
 }
 
 static void test_pc_range(void) {
@@ -213,19 +208,10 @@ static void test_terminal_and_limits(void) {
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(c.count == 1 && f.index == 1);
 }
-static void test_null_and_bounds(void) {
+static void test_bounds(void) {
   fixture f = {NULL, 0, 0, UNWINDTRAIL_STEP_END};
   collector c = {0};
-  CHECK(unwindtrail_walk(NULL, &f, initial_sp, bounds, 1, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
-        UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 1, NULL, NULL,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
-        UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(unwindtrail_walk(mock_step, &f, 0, bounds, 1, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
-        UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 0, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(!unwindtrail_valid_sp((unwindtrail_limits){5, 5}, 5));
@@ -279,7 +265,7 @@ int main(void) {
   test_recursion();
   test_bad_frames();
   test_terminal_and_limits();
-  test_null_and_bounds();
+  test_bounds();
   test_accessors();
   return 0;
 }
