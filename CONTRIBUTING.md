@@ -2,7 +2,8 @@
 
 Changes come as pull requests against `main`. The required checks are
 the job "Build" of the Build workflow, which passes only if every job of
-that workflow passes, apart from the dependency scan, and the jobs "Build
+that workflow passes, apart from the dependency scan and a macOS job for which
+GitHub has no runner, and the jobs "Build
 site" and "Build site (MkDocs)" of the Docs workflow.
 
 **The rules** are in the specification, each with an ID and what enforces

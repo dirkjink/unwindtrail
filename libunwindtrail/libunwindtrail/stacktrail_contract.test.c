@@ -177,9 +177,9 @@ static void test_ip(void) {
   RESET(normal, UNWINDTRAIL_STEP_ERROR);
   r = (result){0};
   CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
-  /* Upstream ignores the backend's final error when frames exist. */
+  /* stacktrail reports that the trace is incomplete. */
   CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR && r.count == 3 &&
-        r.errors == 0);
+        r.errors == 1);
 }
 
 static void test_full(void) {
@@ -219,7 +219,7 @@ static void test_full(void) {
   RESET(normal, UNWINDTRAIL_STEP_ERROR);
   r = (result){0};
   CHECK(stacktrail_full(&state, 0, receive_full, error, &r) == 0);
-  CHECK(r.count == 3 && r.errors == 0);
+  CHECK(r.count == 3 && r.errors == 1);
   CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 
   RESET(normal, UNWINDTRAIL_STEP_END);
@@ -258,10 +258,10 @@ int main(void) {
   //   backend that reports fixed frames.
   // Success criteria: stacktrail reports the expected addresses, skips the
   //   expected number of frames, returns the result of its callback, and
-  //   reports an error where no frame could be read.
+  //   reports an error where no frame could be read or the walk failed later.
   // Why it matters: stacktrail relies on details of <unwind.h>: when the
-  //   address is before the instruction, and what a stopped walk returns. This
-  //   library promises to match them.
+  //   address is before the instruction, and what a complete, a failed and a
+  //   stopped walk return. This library promises to match them.
   test_simple();
   test_ip();
   test_full();

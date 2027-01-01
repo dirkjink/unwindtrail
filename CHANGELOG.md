@@ -6,6 +6,13 @@
   NetBSD. No register can be read there.
 - New: Linux on 32-bit ARM (armhf). Programs need `-funwind-tables`. The
   language-specific data and the registers are not available there.
+- New: a test that the public headers work in C99 and C++98. The functional
+  tests need a C++ compiler now.
+- New: programs may include `<libunwindtrail/details/platform_config.h>` to find
+  out whether the target is supported.
+- New: a test with a backtrace in a signal handler.
+- The tests use the current sources of stacktrail, which now walks the stack with
+  this library. The patch for it is gone.
 
 ## 0.4.0
 

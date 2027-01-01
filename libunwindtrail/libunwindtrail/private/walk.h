@@ -42,8 +42,10 @@ typedef enum unwindtrail_callback_policy {
   UNWINDTRAIL_CALLBACK_GCC_SEH
 } unwindtrail_callback_policy;
 
-/* Streaming/native provider adapter. Native unwinder controls stack advance;
- * this shared state controls skip, IP validation, callback policy and limit. */
+/* Delivers frames to the program: skip, IP validation, callback policy and
+ * limit. A backend whose unwinder calls back uses it directly,
+ * unwindtrail_walk() for one that steps.
+ * The callback is not null, the limit not 0: the public functions see to it. */
 typedef struct unwindtrail_push_state {
   unwindtrail_trace_fn callback;
   void *data;
@@ -68,6 +70,7 @@ bool unwindtrail_function_range(uintptr_t base, uint32_t begin_rva,
 bool unwindtrail_valid_sp(unwindtrail_limits limits, uintptr_t sp);
 bool unwindtrail_valid_stack_read(unwindtrail_limits limits, uintptr_t address,
                                   size_t size);
+/* Takes the frames from step() and checks that they stay on the stack. */
 unwindtrail_reason_code unwindtrail_walk(
     unwindtrail_step_fn step, void *state, uintptr_t initial_sp,
     unwindtrail_limits limits, size_t max_frames, unwindtrail_trace_fn callback,

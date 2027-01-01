@@ -68,6 +68,8 @@ static inline _Unwind_Ptr unwindtrail_itanium_data_base(
 #    define _Unwind_GetDataRelBase unwindtrail_itanium_data_base
 #  endif
 static inline void *unwindtrail_itanium_gcc_lsda(unwindtrail_context *context) {
+  // A cast that C has as well.
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
   return (void *)unwindtrail_get_language_specific_data(context);
 }
 #  define _Unwind_GetLanguageSpecificData unwindtrail_itanium_gcc_lsda

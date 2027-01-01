@@ -7,8 +7,8 @@
 # tests in an emulator: static and shared, in the build tree only.
 #
 # - armhf, i386, riscv64, ppc64le: Linux, with GCC's cross compiler and QEMU's user mode
-#   (Ubuntu: gcc-arm-linux-gnueabihf, gcc-i686-linux-gnu, gcc-riscv64-linux-gnu or
-#   gcc-powerpc64le-linux-gnu, and qemu-user);
+#   (Ubuntu: g++-arm-linux-gnueabihf, g++-i686-linux-gnu, g++-riscv64-linux-gnu or
+#   g++-powerpc64le-linux-gnu, and qemu-user);
 # - android: the NDK in ANDROID_NDK_ROOT and the device or emulator that adb
 #   is connected to. The ABI is x86_64, unless ANDROID_ABI names another.
 #
@@ -21,7 +21,7 @@ set -euo pipefail
 
 linux() { # <processor> <triple> <qemu>
   target=(-DCMAKE_SYSTEM_NAME=Linux "-DCMAKE_SYSTEM_PROCESSOR=$1"
-    "-DCMAKE_C_COMPILER=$2-gcc"
+    "-DCMAKE_C_COMPILER=$2-gcc" "-DCMAKE_CXX_COMPILER=$2-g++"
     "-DCMAKE_CROSSCOMPILING_EMULATOR=$3;-L;/usr/$2")
 }
 
@@ -48,7 +48,7 @@ for build in Debug:OFF Release:ON; do
   echo "== $tree"
   cmake -S libunwindtrail -B "$tree" -G Ninja "${target[@]}" \
     "-DCMAKE_BUILD_TYPE=${build%:*}" "-DBUILD_SHARED_LIBS=${build#*:}" \
-    -DCMAKE_COMPILE_WARNING_AS_ERROR=ON "-DCMAKE_C_FLAGS=$flags"
+    -DCMAKE_COMPILE_WARNING_AS_ERROR=ON "-DCMAKE_C_FLAGS=$flags" "-DCMAKE_CXX_FLAGS=$flags"
   cmake --build "$tree"
   ctest --test-dir "$tree" --output-on-failure --no-tests=error -j4
 done

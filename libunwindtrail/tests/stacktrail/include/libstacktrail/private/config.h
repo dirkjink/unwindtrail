@@ -14,6 +14,9 @@
 #  define __attribute__(args) __declspec args
 #endif
 
+/* As stacktrail's build sets it for the <unwind.h> of this library. */
+#define HAVE_UNWINDTRAIL 1
+
 #if defined(TEST_GETIPINFO)
 #  define HAVE_GETIPINFO 1
 #endif

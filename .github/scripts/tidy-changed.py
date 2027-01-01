@@ -97,7 +97,11 @@ from layout import discover, package_of, workspace_paths
 HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx", ".inl", ".ipp"}
 SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx"}
 # Foreign code keeps its upstream style; the build does not analyze it.
-SKIPPED_DIRECTORIES = ("third_party/", "external/")
+SKIPPED_DIRECTORIES = (
+    "third_party/",
+    "external/",
+    "libunwindtrail/tests/stacktrail/upstream/",
+)
 # The layout checker's fixtures: trees that no build compiles, ignored
 # entirely (docs/guide/nested-workspaces.md, "Checks").
 FIXTURES = ".github/layout-fixtures/"

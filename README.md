@@ -79,15 +79,20 @@ What is not available gives 0 or null, and `unwindtrail_get_capabilities()`
 tells which queries the unwinder answers. All details:
 [API reference](https://dirkjink.github.io/unwindtrail/api/libunwindtrail/).
 
-The most important differences from `<unwind.h>` of GCC and LLVM:
+Some functions behave differently from those of GCC and LLVM:
+[docs/differences.md](docs/differences.md).
 
-- A walk returns the result with which the callback stopped it; GCC returns
-  `_URC_FATAL_PHASE1_ERROR` instead. It ends with an error after 4096 frames.
-- `_Unwind_GetGR` knows few registers, and gives 0 for all others.
-- `_Unwind_GetLanguageSpecificData` gives data in another format with MSVC and
-  clang-cl, and 0 with MinGW.
+A build that has another solution for targets without support can ask first. This
+check compiles only on a target of the table above; building the library itself also
+needs a compiler with C23:
 
-All of them: [docs/differences.md](docs/differences.md).
+```cmake
+include(CheckCSourceCompiles)
+set(CMAKE_REQUIRED_INCLUDES <source of unwindtrail>/libunwindtrail)
+check_c_source_compiles("
+  #include <libunwindtrail/details/platform_config.h>
+  int main(void) { return 0; }" HAVE_UNWINDTRAIL_TARGET)
+```
 
 ## Build
 
@@ -132,7 +137,9 @@ Options for Unix systems and MinGW:
 | `LIBUNWINDTRAIL_FIND_PC_MODE` | how the unwinder looks up a function: `AUTO` finds out by running a test, `EXACT`, `RETURN_ADDRESS`, `DISABLED`. A cross build cannot run the test and switches the query off, unless the mode is set |
 | `LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL` | use none of the optional queries, to test the fallback |
 
-A process should use one unwinder only; do not link a second one.
+A process should use one unwinder only; do not link a second one. The library is
+configured for the unwinder it was built with: link a static library only into
+programs that use the same one.
 
 ## Limits
 
@@ -145,14 +152,14 @@ A process should use one unwinder only; do not link a second one.
   program with `-funwind-tables`. There, a walk that stops early for lack of
   such data cannot be told from one that failed; only if it reaches no frame at
   all is the result an error.
-- No 32-bit processors except x86 on Linux, FreeBSD, OpenBSD and NetBSD, and
-  ARM on Linux; no big-endian POWER, and on Windows for ARM only MinGW.
+- Only the systems and processors in the table at the top; elsewhere the build stops
+  with an error.
 
 ## Documentation
 
 - [Design](docs/design.md): how both backends work
 - [Differences from `<unwind.h>`](docs/differences.md), function by function
-- [Use by stacktrail](docs/stacktrail.md), with the [patch](docs/stacktrail-discovery.patch)
+- [Use by stacktrail](docs/stacktrail.md)
 - [ABI audit](docs/abi-audit.md), [validation](docs/validation.md), [changelog](CHANGELOG.md)
 - [Decision 0001](docs/decisions/0001-adopt-cmake-canonical.md): the project
   follows the template [cmake-canonical](https://github.com/dirkjink/cmake-canonical),
@@ -164,6 +171,6 @@ the most important ones in [CONVENTION.md](CONVENTION.md). How to contribute:
 coverage report and the API reference, is published at
 <https://dirkjink.github.io/unwindtrail/>.
 
-License: [MIT](LICENSE). The files of stacktrail that the tests use, and the
-patch for it, are under the [BSD-3-Clause](LICENSES/BSD-3-Clause.txt)
-license; they are not part of the library.
+License: [MIT](LICENSE). The files of stacktrail that the tests use are
+under the [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) license; they are not part
+of the library.

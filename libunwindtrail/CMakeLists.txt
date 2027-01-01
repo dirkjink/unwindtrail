@@ -412,9 +412,8 @@ if(libunwindtrail_unit_tests AND NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "^(Cla
   #   processor it knows, and for some it does not, with Clang's --target
   #   (cmake/libunwindtrail-check-targets.cmake).
   # Success criteria: each known target compiles with the flags of its
-  #   operating system, compiler and ABI, checked by a static_assert;
-  #   iOS, Haiku, MSVC's ABI on ARM and 32-bit processors other than
-  #   x86 on Linux and the BSDs, and ARM on Linux, stop with the header's error.
+  #   operating system, compiler and ABI, checked by a static_assert; the
+  #   others stop with the header's error. The script lists both.
   # Why it matters: a pull request builds natively on a few of the targets
   #   only; this check names all of them, from the macros Clang predefines
   #   for them (PLAT-6).
