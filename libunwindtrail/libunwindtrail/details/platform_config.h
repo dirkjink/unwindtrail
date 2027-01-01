@@ -120,8 +120,9 @@
       "libunwindtrail: unsupported compiler for Windows (MSVC, clang-cl, MinGW with GCC or Clang)"
 #endif
 
-// Processor: exactly one flag is 1, and pointers have 64 bits (not so in the
-// x32 and ILP32 ABIs).
+// Processor: exactly one flag is 1. The ABIs of 64-bit processors with 32-bit
+// pointers (x32, ILP32) are not supported.
+// - x86 (32 bits): only on Linux. Windows has no function tables there.
 // - arm64 on Windows: only with MinGW, whose <unwind.h> does the work; the
 //   code in windows/ knows only the registers of x64. ARM64EC defines the
 //   macros of x86-64, but unwinds differently.
@@ -132,6 +133,11 @@
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86_64() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86_64() 0
+#endif
+#if defined(__i386__) && LIBUNWINDTRAIL_IS(OS_LINUX)
+#  define LIBUNWINDTRAIL_FLAG_CPU_X86() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_CPU_X86() 0
 #endif
 #if defined(__aarch64__) && !defined(__ILP32__) && !LIBUNWINDTRAIL_IS(ABI_MSVC)
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 1
@@ -148,10 +154,11 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_PPC64LE() 0
 #endif
-#if LIBUNWINDTRAIL_IS(CPU_X86_64) + LIBUNWINDTRAIL_IS(CPU_ARM64) +         \
-        LIBUNWINDTRAIL_IS(CPU_RISCV64) + LIBUNWINDTRAIL_IS(CPU_PPC64LE) != \
+#if LIBUNWINDTRAIL_IS(CPU_X86_64) + LIBUNWINDTRAIL_IS(CPU_X86) +        \
+        LIBUNWINDTRAIL_IS(CPU_ARM64) + LIBUNWINDTRAIL_IS(CPU_RISCV64) + \
+        LIBUNWINDTRAIL_IS(CPU_PPC64LE) !=                               \
     1
 #  error \
-      "libunwindtrail: unsupported processor (x86-64, arm64, riscv64, ppc64le; on Windows x64, and arm64 with MinGW)"
+      "libunwindtrail: unsupported processor (x86-64, arm64, riscv64, ppc64le; on Linux also x86; on Windows x64, and arm64 with MinGW)"
 #endif
 /// \endcond

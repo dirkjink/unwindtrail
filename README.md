@@ -24,7 +24,7 @@ compiler, and does not look up names or lines.
 
 | System | Processor | Compiler | Unwinder |
 | --- | --- | --- | --- |
-| Linux | x86-64, arm64, riscv64, ppc64le | GCC, Clang, Intel icx (x86-64) | of the compiler |
+| Linux | x86-64, x86 (32-bit, GCC only), arm64, riscv64, ppc64le | GCC, Clang, Intel icx (x86-64) | of the compiler |
 | Android | x86-64, arm64 | Clang of the NDK (r27 or newer) | of the compiler |
 | macOS | x86-64, arm64 | AppleClang, Clang | of the system |
 | FreeBSD, OpenBSD | x86-64, arm64 | GCC, Clang | of the compiler |
@@ -111,8 +111,8 @@ cmake --install build/platform --prefix <prefix>
 `.github/scripts/test-platform.sh` runs every combination with GCC or Clang,
 on a Unix system or in a shell of MSYS2. A shared library built by GCC for
 MinGW needs `libgcc_s_seh-1.dll` at run time, like other programs of GCC.
-`.github/scripts/test-cross.sh` runs the tests for riscv64, ppc64le and Android
-in an emulator.
+`.github/scripts/test-cross.sh` runs the tests for i386, riscv64, ppc64le and
+Android in an emulator.
 With Visual Studio, choose the toolset and the configuration:
 
 ```powershell
@@ -141,8 +141,8 @@ A process should use one unwinder only; do not link a second one.
   early at code without unwind data.
 - Not safe in signal handlers, in a crash handler, under the loader lock or
   without memory. A damaged stack can still crash the unwinder.
-- No 32-bit processors, no big-endian POWER, and on Windows for ARM only
-  MinGW.
+- No 32-bit processors except x86 on Linux, no big-endian POWER, and on
+  Windows for ARM only MinGW.
 
 ## Documentation
 

@@ -6,15 +6,16 @@
 # Builds the package for a target that GitHub has no runner for, and runs its
 # tests in an emulator: static and shared, in the build tree only.
 #
-# - riscv64, ppc64le: Linux, with GCC's cross compiler and QEMU's user mode
-#   (Ubuntu: gcc-riscv64-linux-gnu or gcc-powerpc64le-linux-gnu, qemu-user);
+# - i386, riscv64, ppc64le: Linux, with GCC's cross compiler and QEMU's user mode
+#   (Ubuntu: gcc-i686-linux-gnu, gcc-riscv64-linux-gnu or
+#   gcc-powerpc64le-linux-gnu, and qemu-user);
 # - android: the NDK in ANDROID_NDK_ROOT and the device or emulator that adb
 #   is connected to. The ABI is x86_64, unless ANDROID_ABI names another.
 #
 # CMake runs the tests, and the programs with which it examines the unwinder,
 # through CMAKE_CROSSCOMPILING_EMULATOR.
 #
-# Usage: .github/scripts/test-cross.sh riscv64|ppc64le|android
+# Usage: .github/scripts/test-cross.sh i386|riscv64|ppc64le|android
 
 set -euo pipefail
 
@@ -25,6 +26,7 @@ linux() { # <processor> <triple> <qemu>
 }
 
 case "${1:-}" in
+  i386) linux i686 i686-linux-gnu qemu-i386 ;;
   riscv64) linux riscv64 riscv64-linux-gnu qemu-riscv64 ;;
   ppc64le) linux ppc64le powerpc64le-linux-gnu qemu-ppc64le ;;
   android)
@@ -34,7 +36,7 @@ case "${1:-}" in
       "-DCMAKE_CROSSCOMPILING_EMULATOR=$PWD/.github/scripts/android-run.sh")
     ;;
   *)
-    echo "usage: $0 riscv64|ppc64le|android" >&2
+    echo "usage: $0 i386|riscv64|ppc64le|android" >&2
     exit 2
     ;;
 esac

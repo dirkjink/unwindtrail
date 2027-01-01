@@ -296,8 +296,9 @@ function(libunwindtrail_add_fuzz_target source)
     add_executable(${name} ${source} ${PROJECT_SOURCE_DIR}/fuzz/regression_main.c)
     target_link_libraries(${name} PRIVATE libunwindtrail)
     libunwindtrail_use_c23(${name})
-    # scandir() of regression_main.c (CODE-2).
-    target_compile_definitions(${name} PRIVATE _POSIX_C_SOURCE=200809L)
+    # scandir() of regression_main.c (CODE-2); with 32-bit processors it fails
+    # for file numbers that need 64 bits, unless off_t and ino_t have them.
+    target_compile_definitions(${name} PRIVATE _POSIX_C_SOURCE=200809L _FILE_OFFSET_BITS=64)
     add_test(NAME ${name} COMMAND ${name} ${PROJECT_SOURCE_DIR}/fuzz/corpus/${name})
   endif()
 endfunction()
@@ -412,8 +413,8 @@ if(libunwindtrail_unit_tests AND NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "^(Cla
   #   (cmake/libunwindtrail-check-targets.cmake).
   # Success criteria: each known target compiles with the flags of its
   #   operating system, compiler and ABI, checked by a static_assert;
-  #   iOS, Haiku, MSVC's ABI on ARM and 32-bit processors stop with the
-  #   header's error.
+  #   iOS, Haiku, MSVC's ABI on ARM and 32-bit processors other than
+  #   x86 on Linux stop with the header's error.
   # Why it matters: a pull request builds natively on a few of the targets
   #   only; this check names all of them, from the macros Clang predefines
   #   for them (PLAT-6).

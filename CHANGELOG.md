@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New: Linux on 32-bit x86 (i386), with GCC. No register can be read there.
+
 ## 0.4.0
 
 The project follows the template

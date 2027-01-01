@@ -10,8 +10,8 @@
 #include <stdint.h>
 #include <unwind.h>
 
-_Static_assert(sizeof(_Unwind_Ptr) == 8, "pointer width on x64");
-_Static_assert(sizeof(_Unwind_Word) == 8, "word width on x64");
+_Static_assert(sizeof(_Unwind_Ptr) == sizeof(void *), "pointer width");
+_Static_assert(sizeof(_Unwind_Word) == sizeof(void *), "word width");
 _Static_assert(_URC_FATAL_PHASE1_ERROR == 3 && _URC_END_OF_STACK == 5,
                "ABI reason codes");
 
