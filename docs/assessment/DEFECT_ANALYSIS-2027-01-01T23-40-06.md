@@ -129,6 +129,8 @@ No file with score 4 or 5 was reviewed incompletely. Fixtures and small check sc
 
 ## 5. Findings as a checklist
 
+Status of 2027-01-01, added after the analysis: all 5 findings are resolved, 2 as far as the unwinders allow, and the open question is decided. Only this paragraph, the check marks and the lines "Status" are new. The rest of the report, with its line numbers, describes commit `1e83970`, and "not executed" applies to the analysis itself.
+
 ### 🔴 Critical
 
 None found within the reviewed scope.
@@ -139,7 +141,7 @@ None found within the reviewed scope.
 
 ### 🟡 Medium
 
-- [ ] **1.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:61` — Medium · high · Runtime defect · correctness
+- [x] **1.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:61` — Medium · high · Runtime defect · correctness
   - **Symptom → cause** — For a frame whose code has no unwind data, `unwindtrail_get_region_start()` gives the region of the function that this frame called. GCC's `_Unwind_GetRegionStart()` returns a field that is only written when unwind data are found.
   - **Violated contract or invariant** — `./libunwindtrail/libunwindtrail/libunwindtrail.h:265-270`: the start of the code region of the frame, or "0 if it is not available". `./docs/differences.md`, row `_Unwind_GetRegionStart`: "the frame itself, on every system".
   - **Feasible path** — A function without unwind data calls `unwindtrail_backtrace()`. `_Unwind_Backtrace` (GCC, `unwind.inc:291`) first handles the frame of `unwindtrail_backtrace()`, which sets `context->bases.func`. For the next frame `uw_frame_state_for()` calls `_Unwind_Find_FDE()`, which returns null without writing `bases`. The result is `_URC_END_OF_STACK`, and `_Unwind_Backtrace` still calls the callback. `receive_native_frame()` stores the old value at line 123.
@@ -148,8 +150,9 @@ None found within the reviewed scope.
   - **Impact** — The value looks valid and names another function; in the path above, `unwindtrail_backtrace()` itself. A program that finds functions by their region reports the wrong one. The address, the CFA and stacktrail, which does not ask for the region, are not affected.
   - **Rating rationale** — A silent wrong result against an explicit promise, but limited to one optional query and the last frame. Confidence is high, because both versions of GCC read show the same unconditional path.
   - **Fix strategy** — Accept the region only if the unwinder has data for the address of this frame, for example by a lookup of that address as the MinGW branch does, and give 0 otherwise.
+  - **Status (2027-01-01)** — Reproduced with GCC 13 and fixed in `05d2333`. If the region equals that of the frame before, the address is looked up, and without a result the region is 0. A cross build without an emulator can do that only with `LIBUNWINDTRAIL_FIND_PC_MODE` set; `docs/design.md` says so.
 
-- [ ] **2.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:91` — Medium · high · Runtime defect · error handling
+- [x] **2.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:91` — Medium · high · Runtime defect · error handling
   - **Symptom → cause** — A walk that failed or stopped early for lack of unwind data returns `UNWINDTRAIL_END_OF_STACK`, like a complete one. `native_end()` takes `_URC_END_OF_STACK` as the end of the stack, but both unwinders use it for other ends as well.
   - **Violated contract or invariant** — `./libunwindtrail/libunwindtrail/libunwindtrail.h:142-146`: `END_OF_STACK` at the end of the stack, `FATAL_PHASE1_ERROR` "if the walk failed". `./docs/stacktrail.md`: "an error if the unwinder failed". The README says that a walk ends early at code without unwind data, but mentions the missing distinction only for 32-bit ARM.
   - **Feasible path** — *LLVM:* `_Unwind_Backtrace` returns `_URC_END_OF_STACK` for every result of `__unw_step()` that is not positive (`UnwindLevel1-gcc-ext.c:156`), and that includes errors such as `UNW_EBADFRAME`. If the caller of `unwindtrail_backtrace()` has no unwind data, the step to it already ends the walk: the hidden entry frame is the only one, no frame is delivered, and line 159 returns `END_OF_STACK`. *GCC:* `uw_frame_state_for()` returns `_URC_END_OF_STACK` for every frame without unwind data.
@@ -158,8 +161,9 @@ None found within the reviewed scope.
   - **Impact** — A program cannot see that its backtrace is cut off; stacktrail then does not report "the backtrace is incomplete". For an empty trace, `./libunwindtrail/tests/itanium/driver.c:326-330` itself calls this result harmful, and the code already prevents it on 32-bit ARM.
   - **Rating rationale** — The frames that are delivered stay correct, and most compilers write unwind data by default on these systems. Confidence is high for the unwinders read.
   - **Fix strategy** — Treat a walk without any delivered frame as an error on every system. Document for all systems that other early ends cannot be told from the end of the stack, or detect them where the last address allows it.
+  - **Status (2027-01-01)** — Reproduced with LLVM 18 and fixed in `05d2333` as far as the unwinders allow: a walk without any frame is an error on every system. Other early ends still look like the end of the stack; header, README and `docs/design.md` say so now.
 
-- [ ] **3.** `./libunwindtrail/tests/itanium/driver.c:309` — Medium · high · Coverage gap · test quality
+- [x] **3.** `./libunwindtrail/tests/itanium/driver.c:309` — Medium · high · Coverage gap · test quality
   - **Risk path** — A frame without unwind data outside 32-bit ARM: `./libunwindtrail/libunwindtrail/itanium/backtrace.c:61` and `:91`.
   - **Search scope** — `./libunwindtrail/tests/` and all `*.test.c`; searched `without_tables`, `region_start`, `GetRegionStart`, `fno-asynchronous`; all drivers read to the end.
   - **Result** — The fixture `without_tables.c` is compiled on every system of this backend, but called only on 32-bit ARM. `driver.c:119-129` checks the region of the first two frames only, and both have unwind data.
@@ -167,10 +171,11 @@ None found within the reviewed scope.
   - **Impact** — Findings 1 and 2 pass every CI run unnoticed.
   - **Rating rationale** — The gap conceals two confirmed defects; the fixture that would close it exists already.
   - **Fix strategy** — Run the existing case on every system of the backend and state the expected result, number of frames and region for each unwinder.
+  - **Status (2027-01-01)** — Closed in `05d2333`. The case runs on every system of the backend. Before the fixes it failed with the unwinder of GCC (finding 1) and that of LLVM (finding 2).
 
 ### 🟢 Low
 
-- [ ] **4.** `./libunwindtrail/libunwindtrail/windows/backtrace.c:137` — Low · high · Coverage gap · test quality
+- [x] **4.** `./libunwindtrail/libunwindtrail/windows/backtrace.c:137` — Low · high · Coverage gap · test quality
   - **Risk path** — A walk across a real exception frame on Windows: the flag from `RtlVirtualUnwind2`, the lookup without subtracting 1, and the change of the stack pointer at that frame.
   - **Search scope** — `./libunwindtrail/libunwindtrail/windows/` and `./libunwindtrail/tests/`; searched `machine_frame`, `RaiseException`, `__except`; both Windows tests read in full.
   - **Result** — no test found within the searched scope. `windows/step.test.c:114` uses a mock; `tests/windows/driver.c:145` raises an exception, but takes no backtrace while it is handled. `./docs/validation.md` says that the test with a signal handler is left out on Windows.
@@ -178,8 +183,9 @@ None found within the reviewed scope.
   - **Impact** — Whether `unwindtrail_get_ip_info()` marks an interrupted instruction, as `UNWINDTRAIL_CAP_IP_INFO` says, is not shown on a real system.
   - **Rating rationale** — The logic is covered by the mock, and the README advises against use in a crash handler.
   - **Fix strategy** — Add a functional case that takes a backtrace in an exception filter and checks the marked frame and its caller.
+  - **Status (2027-01-01)** — Closed in `05d2333`. The new case walks the stack in an exception filter after an access violation. It passed in Wine 9.0 with a build of Clang for MinGW; MSVC and clang-cl are left to CI.
 
-- [ ] **5.** `./libunwindtrail/cmake/libunwindtrail-check-calls.cmake:40` — Low · medium · Test defect · test quality
+- [x] **5.** `./libunwindtrail/cmake/libunwindtrail-check-calls.cmake:40` — Low · medium · Test defect · test quality
   - **Safeguarded behavior** — On Unix the library itself allocates no memory and takes no lock (`libunwindtrail.h:136`).
   - **Misleading case** — The check accepts every name that begins with two underscores. Such names also belong to functions that do both: a `thread_local` variable with emulated thread-local storage calls `__emutls_get_address`, which locks a mutex and allocates (GCC 13.2.0, `emutls.c`). With `_FORTIFY_SOURCE`, `fprintf` becomes `__fprintf_chk`. In both cases the test would pass.
   - **Linked finding** — none established: the reviewed code has neither.
@@ -187,13 +193,15 @@ None found within the reviewed scope.
   - **Impact** — A later change could break the promise for signal handlers without a failing test.
   - **Rating rationale** — Needs a new mistake in the library, and other builds catch part of it. Confidence is medium for lack of an execution.
   - **Fix strategy** — Replace the general exception with a list of the known compiler helpers, such as those for stack protection, sanitizers and coverage.
+  - **Status (2027-01-01)** — Fixed in `05d2333`. The check accepts a list of known helpers instead of every name with two underscores.
 
 ### ❔ Open questions
 
-- [ ] **6.** `./libunwindtrail/libunwindtrail/windows/backtrace.c:252` and `./libunwindtrail/libunwindtrail/walk.c:34` — Medium · Open question · error handling
+- [x] **6.** `./libunwindtrail/libunwindtrail/windows/backtrace.c:252` and `./libunwindtrail/libunwindtrail/walk.c:34` — Medium · Open question · error handling
   - **Missing premise** — Whether an *interrupted* frame with the address 0 should count as the end of the stack. It arises when a program calls a null function pointer and takes the backtrace while that exception or signal is handled. The frames of the faulty caller lie beyond it.
   - **Missing evidence** — A decision: the documentation says that a frame with the address 0 ends the walk, but it explains this only with the end marker of GCC, and calls the result `END_OF_STACK` "the end of the stack". Also an execution that shows the address and the mark that the unwinders deliver in this case.
   - **Potential impact if confirmed** — For one of the most common crashes the backtrace lacks the function at fault and still counts as complete.
+  - **Status (2027-01-01)** — Decided: it is an error. Done in `05d2333` for both backends, where the unwinder marks the interrupted frame: confirmed on Linux with the unwinder of GCC, on Windows with a mock. The unwinder of LLVM ends without reporting the frame, and `RtlVirtualUnwind()` of older Windows does not mark it; there the walk still counts as complete.
 
 ## 6. Systemic patterns
 
