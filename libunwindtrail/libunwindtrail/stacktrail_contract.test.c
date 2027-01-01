@@ -11,10 +11,9 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 // Deterministic backend, but use the production walk core, accessors and
-// actual shim, and call the unmodified Stacktrail entry points.
+// the real adapter, and call the unmodified Stacktrail entry points.
 typedef struct input_frame {
   uintptr_t ip;
   bool before;
@@ -81,7 +80,7 @@ unwindtrail_reason_code unwindtrail_backtrace(unwindtrail_trace_fn callback,
 
 unwindtrail_reason_code unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback,
                                                   void *user_data) {
-  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_GCC_SEH);
+  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_GCC);
 }
 
 typedef struct result {
@@ -116,7 +115,7 @@ static void error(void *opaque, const char *message, int code) {
 }
 
 static void check_stop(void) {
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
+#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
   CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 #else
   CHECK(last_reason == UNWINDTRAIL_END_OF_STACK);

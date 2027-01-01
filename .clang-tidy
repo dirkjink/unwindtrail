@@ -28,10 +28,11 @@ Checks: >
   -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 WarningsAsErrors: '*'
-# P1204R0 layout: sources live in <pkg>/<pkg>/, generated headers in
-# <build>/<pkg>/<pkg>/. Headers in other layouts are not analyzed, nor are
-# third-party headers: they are included as SYSTEM (rule DEP-9).
-HeaderFilterRegex: '.*/([a-z0-9_]+)/\1/.*'
+# Every header of the package, those of its tests and the generated ones too. By
+# the name of the package, so that the directories above the checkout do not
+# matter. Third-party headers are not analyzed: they are included as SYSTEM
+# (rule DEP-9).
+HeaderFilterRegex: '.*/libunwindtrail/.*'
 CheckOptions:
   # GoogleTest's EXPECT_* and ASSERT_* expand to if and else: counted, they
   # make every longer test too complex (docs/guide/quality.md).

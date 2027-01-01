@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 # Probe declarations AND actual executable links; never use the project's
-# opt-in shim while compiling the native backend.
+# opt-in adapter while compiling the native backend.
 include(CheckCSourceCompiles)
 include(CheckCCompilerFlag)
 include(CheckCSourceRuns)

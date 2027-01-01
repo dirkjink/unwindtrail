@@ -39,7 +39,7 @@ static inline uintptr_t test_function_address(const void *storage,
 static inline uintptr_t test_system_function(uintptr_t pc) {
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS)
   DWORD64 base = 0;
-  const RUNTIME_FUNCTION *entry = RtlLookupFunctionEntry(pc, &base, NULL);
+  const RUNTIME_FUNCTION *entry = RtlLookupFunctionEntry(pc, &base, nullptr);
   return entry ? (uintptr_t)(base + entry->BeginAddress) : 0;
 #else
   Dl_info info = {0};
@@ -64,7 +64,7 @@ static inline uintptr_t test_region(uintptr_t pc) {
 // The base address of the program or library that contains pc; 0 if none.
 static inline uintptr_t test_module(uintptr_t pc) {
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS)
-  HMODULE module = NULL;
+  HMODULE module = nullptr;
   return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                 GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             (LPCWSTR)pc, &module)
@@ -92,8 +92,8 @@ static inline void test_run_threads(test_thread_fn function) {
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS)
   HANDLE threads[TEST_THREADS];
   for (size_t i = 0; i < TEST_THREADS; ++i) {
-    threads[i] = CreateThread(NULL, 0, function, NULL, 0, NULL);
-    CHECK(threads[i] != NULL);
+    threads[i] = CreateThread(nullptr, 0, function, nullptr, 0, nullptr);
+    CHECK(threads[i] != nullptr);
   }
   CHECK(WaitForMultipleObjects(TEST_THREADS, threads, TRUE, INFINITE) ==
         WAIT_OBJECT_0);
@@ -105,10 +105,10 @@ static inline void test_run_threads(test_thread_fn function) {
   // NOLINTNEXTLINE(misc-include-cleaner)
   pthread_t threads[TEST_THREADS];
   for (size_t i = 0; i < TEST_THREADS; ++i) {
-    CHECK(pthread_create(&threads[i], NULL, function, NULL) == 0);
+    CHECK(pthread_create(&threads[i], nullptr, function, nullptr) == 0);
   }
   for (size_t i = 0; i < TEST_THREADS; ++i) {
-    CHECK(pthread_join(threads[i], NULL) == 0);
+    CHECK(pthread_join(threads[i], nullptr) == 0);
   }
 #endif
 }

@@ -31,6 +31,8 @@ rules, each with an ID.
 | CODE-33 | Code that MSVC compiles uses `NULL`, `<stdbool.h>` and `_Static_assert` | MSVC 19.44 does not implement all of C23. |
 | CMK-7, LAY-2 | The package has a second target, `unwindtrail::itanium` | It is one header with macros for the library, of no use without it. |
 | CODE-9 | `libunwindtrail/compat/` is an include directory of its own for users of `unwindtrail::itanium` | Programs include `<unwind.h>` without a prefix; that is the purpose of the header. |
+| CODE-20 | Types, enumerators and macros that only tests use have no package prefix | The prefix prevents clashes between libraries. A test is a program of its own. |
+| CODE-21 | A header of the test with stacktrail defines `__attribute__` as a macro for MSVC | The files of stacktrail stay unchanged and use the attribute. |
 | CODE-39 | The macros in `itanium.h` have the names of `<unwind.h>` (`_Unwind_GetIP`), and the enumerators the prefix `UNWINDTRAIL_` | Programs written for `<unwind.h>` must compile unchanged. |
 | PLAT-2 | `LIBUNWINDTRAIL_PLATFORM` accepts only the directory of the target: `windows` for MSVC and clang-cl, else `itanium` | Each directory calls the unwinder of its target and cannot be built elsewhere. A backend that only pretends to work would hide that. |
 | PLAT-4 | `platform_config.h` is in `details/`, not in `private/` | The public header `itanium.h` needs it. Programs may include it to find out whether the target is supported; its macros stay internal. |

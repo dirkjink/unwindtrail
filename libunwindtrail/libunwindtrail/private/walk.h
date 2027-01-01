@@ -10,7 +10,7 @@
 
 enum { UNWINDTRAIL_REGISTER_COUNT = 17, UNWINDTRAIL_MAX_FRAMES = 4096 };
 
-typedef unwindtrail_ptr (*unwindtrail_handler_data_fn)(const void *);
+typedef uintptr_t (*unwindtrail_handler_data_fn)(const void *);
 
 struct unwindtrail_context {
   uintptr_t ip;
@@ -38,7 +38,7 @@ typedef struct unwindtrail_limits {
 
 typedef enum unwindtrail_callback_policy {
   UNWINDTRAIL_CALLBACK_PROPAGATE,
-  UNWINDTRAIL_CALLBACK_GCC_SEH
+  UNWINDTRAIL_CALLBACK_GCC
 } unwindtrail_callback_policy;
 
 // Delivers frames to the program: skip, IP validation, callback policy and

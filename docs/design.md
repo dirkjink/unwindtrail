@@ -9,7 +9,7 @@ There are two backends, and the system alone does not choose between them:
 no `<unwind.h>`. `itanium/` uses the actual platform unwind runtime behind
 the `<unwind.h>` of GCC or Clang, on Unix systems and with MinGW, and
 shares validation, callback-result policy and accessors with the core. The
-optional shim uses macros and inline read-only adapters, deliberately
+optional adapter uses macros and inline read-only functions, deliberately
 avoiding exported reserved names and the MSVC exception machinery.
 
 The walker is C code; no C++ exceptions are thrown. Native access-protection

@@ -11,8 +11,8 @@
 
 static unwindtrail_reason_code map_callback(
     unwindtrail_reason_code reason, unwindtrail_callback_policy policy) {
-  return policy == UNWINDTRAIL_CALLBACK_GCC_SEH ? UNWINDTRAIL_FATAL_PHASE1_ERROR
-                                                : reason;
+  return policy == UNWINDTRAIL_CALLBACK_GCC ? UNWINDTRAIL_FATAL_PHASE1_ERROR
+                                            : reason;
 }
 
 static bool push_stop(unwindtrail_push_state *state,
@@ -84,7 +84,7 @@ bool unwindtrail_function_range(uintptr_t base, uint32_t begin_rva,
   }
   const uintptr_t start = base + begin_rva;
   const uintptr_t limit = base + end_rva;
-  if (!start || lookup_pc < start || lookup_pc >= limit) {
+  if (start == 0 || lookup_pc < start || lookup_pc >= limit) {
     return false;
   }
   *begin = start;
@@ -173,7 +173,7 @@ uintptr_t unwindtrail_get_region_start(const unwindtrail_context *context) {
   return context ? context->region_start : 0;
 }
 
-unwindtrail_ptr unwindtrail_get_language_specific_data(
+uintptr_t unwindtrail_get_language_specific_data(
     const unwindtrail_context *context) {
   return context && context->handler_data
              ? context->handler_data(context->handler_state)

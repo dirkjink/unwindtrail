@@ -52,6 +52,7 @@ static void error(void *opaque, const char *message, int code) {
 
 typedef int (*call_fn)(bool, int, result *);
 
+// Not static, nor is call_outer(): dladdr() finds only exported functions.
 TEST_NOINLINE
 int call_api(bool full, int skip, result *r) {
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)

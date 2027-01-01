@@ -10,7 +10,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 typedef struct fixture {
   const unwindtrail_context *frames;
@@ -65,47 +64,50 @@ static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque) {
 static void test_complete(void) {
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020),
                                   frame(0x501, 0x1030)};
-  fixture f = {frames, 3, 0, UNWINDTRAIL_STEP_END};
+  fixture f = {.frames = frames, .count = 3, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(c.count == 3 && f.index == 3);
 }
+
 static void test_stop(void) {
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
-  fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
-  collector c = {0, 1, UNWINDTRAIL_NORMAL_STOP, 0};
+  fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
+  collector c = {.stop_at = 1, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_NORMAL_STOP);
   CHECK(c.count == 1 && f.index == 1);
-  // Also preserve END_OF_STACK returned by a libbacktrace-style callback.
+  // Also preserve END_OF_STACK returned by a callback in the style of
+  // stacktrail.
   f.index = 0;
-  c = (collector){0, 1, UNWINDTRAIL_END_OF_STACK, 0};
+  c = (collector){.stop_at = 1, .stop_reason = UNWINDTRAIL_END_OF_STACK};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(f.index == 1);
 }
+
 static void test_gcc_stop(void) {
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
   const unwindtrail_reason_code reasons[] = {UNWINDTRAIL_NORMAL_STOP,
                                              UNWINDTRAIL_END_OF_STACK,
                                              UNWINDTRAIL_FATAL_PHASE2_ERROR};
   for (size_t i = 0; i < sizeof reasons / sizeof reasons[0]; ++i) {
-    fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
-    collector c = {0, 1, reasons[i], 0};
+    fixture f = {
+        .frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
+    collector c = {.stop_at = 1, .stop_reason = reasons[i]};
     CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                           UNWINDTRAIL_CALLBACK_GCC_SEH) ==
+                           UNWINDTRAIL_CALLBACK_GCC) ==
           UNWINDTRAIL_FATAL_PHASE1_ERROR);
     CHECK(c.count == 1 && f.index == 1);
   }
-  fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
+  fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_GCC_SEH) ==
-        UNWINDTRAIL_END_OF_STACK);
+                         UNWINDTRAIL_CALLBACK_GCC) == UNWINDTRAIL_END_OF_STACK);
   CHECK(c.count == 2);
 }
 
@@ -132,15 +134,16 @@ static void test_pc_range(void) {
 }
 
 typedef struct handler_fixture {
-  unwindtrail_ptr address;
+  uintptr_t address;
   unsigned calls;
 } handler_fixture;
-static unwindtrail_ptr mock_handler_data(const void *opaque) {
+static uintptr_t mock_handler_data(const void *opaque) {
   // The fixture is mutable; the context itself remains read-only.
   handler_fixture *fixture = (handler_fixture *)opaque;
   ++fixture->calls;
   return fixture->address;
 }
+
 static void test_handler_data(void) {
   handler_fixture provider = {0x1234, 0};
   unwindtrail_context ctx = frame(0x301, 0x1010);
@@ -157,13 +160,14 @@ static void test_handler_data(void) {
 
 static void test_recursion(void) {
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x301, 0x1020)};
-  fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
+  fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(c.count == 2);
 }
+
 static void test_bad_frames(void) {
   unwindtrail_context cases[] = {
       frame(0x301, 0x1000),  // nonprogress
@@ -174,7 +178,8 @@ static void test_bad_frames(void) {
       frame(0, 0x1010)       // invalid OK step
   };
   for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
-    fixture f = {&cases[i], 1, 0, UNWINDTRAIL_STEP_END};
+    fixture f = {
+        .frames = &cases[i], .count = 1, .terminal = UNWINDTRAIL_STEP_END};
     collector c = {0};
     CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                            UNWINDTRAIL_CALLBACK_PROPAGATE) ==
@@ -183,15 +188,16 @@ static void test_bad_frames(void) {
   }
   // A backward step after a valid frame is rejected.
   unwindtrail_context frames[] = {frame(0x301, 0x1020), frame(0x401, 0x1010)};
-  fixture f = {frames, 2, 0, UNWINDTRAIL_STEP_END};
+  fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(c.count == 1);
 }
+
 static void test_terminal_and_limits(void) {
-  fixture f = {NULL, 0, 0, UNWINDTRAIL_STEP_ERROR};
+  fixture f = {.terminal = UNWINDTRAIL_STEP_ERROR};
   collector c = {0};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
@@ -201,14 +207,15 @@ static void test_terminal_and_limits(void) {
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_END_OF_STACK);
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
-  f = (fixture){frames, 2, 0, UNWINDTRAIL_STEP_END};
+  f = (fixture){.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 1, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(c.count == 1 && f.index == 1);
 }
+
 static void test_bounds(void) {
-  fixture f = {NULL, 0, 0, UNWINDTRAIL_STEP_END};
+  fixture f = {.terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
   CHECK(unwindtrail_walk(mock_step, &f, 0, bounds, 1, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
@@ -220,6 +227,7 @@ static void test_bounds(void) {
   CHECK(!unwindtrail_valid_stack_read(bounds, 0x8ff8, SIZE_MAX));
   CHECK(!unwindtrail_valid_stack_read(bounds, UINTPTR_MAX, 8));
 }
+
 static void test_accessors(void) {
   unwindtrail_context ctx = frame(0x301, 0x1010);
   int before = 42;

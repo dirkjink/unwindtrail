@@ -145,7 +145,7 @@ static bool virtual_unwind(const unwindtrail_x64_state *state,
 
 // Lazy read-only inspection; query the current frame on a copy, not the
 // next frame's handler metadata. The routine pointer is never invoked.
-static unwindtrail_ptr get_handler_data(const void *opaque) {
+static uintptr_t get_handler_data(const void *opaque) {
   const unwindtrail_x64_state *state = opaque;
   __try {
     unwindtrail_function function;
@@ -168,7 +168,7 @@ static unwindtrail_ptr get_handler_data(const void *opaque) {
         return 0;
       }
       if (routine && data) {
-        return (unwindtrail_ptr)data;
+        return (uintptr_t)data;
       }
     }
     return 0;
@@ -215,7 +215,7 @@ static unwindtrail_step_result step_impl(unwindtrail_x64_state *state,
   if (!unwindtrail_valid_sp(state->limits, old_sp)) {
     return UNWINDTRAIL_STEP_ERROR;
   }
-  if (!old_ip) {
+  if (old_ip == 0) {
     return UNWINDTRAIL_STEP_END;
   }
   if (!unwindtrail_valid_stack_read(state->limits, old_sp, sizeof(DWORD64)) ||
@@ -270,14 +270,14 @@ unwindtrail_step_result unwindtrail_x64_step(void *opaque,
                                              unwindtrail_context *frame) {
   // User callback runs in unwindtrail_walk(), outside this guard.
   __try {
-    return step_impl((unwindtrail_x64_state *)opaque, frame);
+    return step_impl(opaque, frame);
   } __except (access_filter(GetExceptionCode())) {
     return UNWINDTRAIL_STEP_ERROR;
   }
 }
 
 // Capture in EACH public entry, not in a helper which has already returned.
-// Both entry points therefore start at their caller (no added shim frame).
+// Both entry points therefore start at their caller (no added frame).
 #define LIBUNWINDTRAIL_BACKTRACE_BODY(policy)                         \
   if (!callback) {                                                    \
     return UNWINDTRAIL_FATAL_PHASE1_ERROR;                            \
@@ -297,11 +297,11 @@ unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {
 
 __declspec(noinline) unwindtrail_reason_code
 unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data) {
-  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC_SEH);
+  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC);
 }
 #undef LIBUNWINDTRAIL_BACKTRACE_BODY
 
-void *unwindtrail_find_enclosing_function(void *pc) {
+void *unwindtrail_find_enclosing_function(const void *pc) {
   __try {
     unwindtrail_function function;
     return lookup_function((uintptr_t)pc, false, &function)

@@ -259,7 +259,7 @@ unwindtrail_get_gr(const unwindtrail_context *context, int reg);
 /// - On 32-bit ARM the result is always 0: the original gives an address for
 ///   frames without such data as well.
 /// - The result is an integer, as in the LSB; GCC declares a `void *`.
-LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
+LIBUNWINDTRAIL_EXPORT uintptr_t
 unwindtrail_get_language_specific_data(const unwindtrail_context *context);
 
 /// \brief Gives the start of the code region of a frame, as the unwind data
@@ -285,10 +285,11 @@ unwindtrail_get_region_start(const unwindtrail_context *context);
 /// \par Original
 /// [_Unwind_FindEnclosingFunction()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-findenclosingfunction.html)
 /// \par Differences
-/// The address is always looked up itself. The original of GCC on Unix looks up
-/// the address minus 1, so there the first byte of a function does not belong
-/// to it.
-LIBUNWINDTRAIL_EXPORT void *unwindtrail_find_enclosing_function(void *pc);
+/// - The address is always looked up itself. The original of GCC on Unix looks
+///   up the address minus 1, so there the first byte of a function does not
+///   belong to it.
+/// - The parameter points to `const`; the original takes a `void *`.
+LIBUNWINDTRAIL_EXPORT void *unwindtrail_find_enclosing_function(const void *pc);
 
 #ifdef __cplusplus
 }

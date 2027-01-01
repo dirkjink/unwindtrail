@@ -142,7 +142,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   struct walk pushed = {.input = input, .limit = 16};
   unwindtrail_push_state state = {.callback = receive,
                                   .data = &pushed,
-                                  .policy = UNWINDTRAIL_CALLBACK_GCC_SEH,
+                                  .policy = UNWINDTRAIL_CALLBACK_GCC,
                                   .skip = 1,
                                   .limit = pushed.limit};
   unwindtrail_context frame = {0};

@@ -2,12 +2,16 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/libunwindtrail.h>
+
 #include <support/check.h>
 #include <windows/fixture.h>
 
 #include <Windows.h>
 #include <excpt.h>
-#include <string.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <unwind.h>
 
 enum { TRACE_CAPACITY = 256 };
@@ -126,6 +130,7 @@ static _Unwind_Reason_Code nested_callback(struct _Unwind_Context *ctx,
   ++*calls;
   return _URC_NORMAL_STOP;
 }
+
 static void test_reentrant(void) {
   size_t calls = 0;
   CHECK(_Unwind_Backtrace(nested_callback, &calls) == _URC_NORMAL_STOP);
@@ -140,6 +145,7 @@ static _Unwind_Reason_Code raising_callback(struct _Unwind_Context *ctx,
   RaiseException(test_exception_code, 0, 0, NULL);
   return _URC_NORMAL_STOP;
 }
+
 static void test_callback_exception(void) {
   bool handled = false;
   __try {
@@ -183,6 +189,7 @@ static DWORD WINAPI thread_entry(void *data) {
   }
   return 0;
 }
+
 static void test_threads(void) {
   HANDLE handles[4];
   for (size_t i = 0; i < 4; ++i) {
@@ -197,7 +204,7 @@ static void test_threads(void) {
   }
 }
 
-static int capture_fixture(void *data) { return (int)capture((trace *)data); }
+static int capture_fixture(void *data) { return (int)capture(data); }
 static void test_dll(void) {
   trace t = {0};
   t.fixture_module = GetModuleHandleW(L"libunwindtrail-tests-fixture.dll");
