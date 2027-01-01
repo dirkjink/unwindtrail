@@ -10,7 +10,7 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_CURRENT_BINARY_DIR)
   message(FATAL_ERROR "In-source builds are not supported. Remove CMakeCache.txt "
                       "and CMakeFiles/, then configure with -B <dir> or a preset.")
 endif()
-project(libunwindtrail-tests LANGUAGES C)
+project(libunwindtrail-tests LANGUAGES C CXX)
 
 if(PROJECT_IS_TOP_LEVEL)
   include(CTest)
@@ -51,15 +51,21 @@ function(libunwindtrail_tests_add name)
   libunwindtrail_tests_setup(${test_name})
   target_link_libraries(${test_name} PRIVATE ${arg_LIBRARIES})
   target_compile_definitions(${test_name} PRIVATE ${arg_DEFINITIONS})
+  libunwindtrail_tests_register(${test_name})
+  if(NOT WIN32)
+    # dladdr() finds only the exported functions of a program.
+    set_target_properties(${test_name} PROPERTIES ENABLE_EXPORTS ON)
+  endif()
+endfunction()
+
+# Runs the program <test_name> as the test of the same name.
+function(libunwindtrail_tests_register test_name)
   add_test(NAME ${test_name} COMMAND ${test_name})
   set_tests_properties(${test_name} PROPERTIES TIMEOUT 60)
   if(WIN32)
     # Windows has no RPATH: the DLLs are found through the PATH.
     set_tests_properties(${test_name} PROPERTIES ENVIRONMENT_MODIFICATION
       "PATH=path_list_prepend:$<TARGET_FILE_DIR:unwindtrail::unwindtrail>;PATH=path_list_prepend:$<TARGET_FILE_DIR:libunwindtrail-tests-fixture>")
-  else()
-    # dladdr() finds only the exported functions of a program.
-    set_target_properties(${test_name} PROPERTIES ENABLE_EXPORTS ON)
   endif()
 endfunction()
 
@@ -85,6 +91,34 @@ libunwindtrail_tests_add(example SOURCES example/driver.c LIBRARIES unwindtrail:
 libunwindtrail_tests_add(adapter SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium)
 libunwindtrail_tests_add(adapter-gcc SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium
   DEFINITIONS LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
+
+# --- The languages of the public headers -----------------------------------------------
+# The oldest standards the headers are meant for, C99 and C++98
+# (docs/decisions/0001-adopt-cmake-canonical.md, CMK-6), without the settings of
+# the other tests. MSVC has no switch for them and takes its default.
+# -pedantic-errors: otherwise GCC and Clang accept newer syntax as an extension.
+foreach(variant IN ITEMS c99 c99-gcc cxx98 cxx98-gcc)
+  set(test_name libunwindtrail-tests.${variant})
+  if(variant MATCHES "^cxx")
+    add_executable(${test_name} languages/driver.cpp)
+  else()
+    add_executable(${test_name} languages/driver.c)
+  endif()
+  set_target_properties(${test_name} PROPERTIES
+    C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
+    CXX_STANDARD 98 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+    # Warnings in the installed headers count, too.
+    NO_SYSTEM_FROM_IMPORTED ON)
+  target_include_directories(${test_name} PRIVATE ${PROJECT_SOURCE_DIR})
+  if(NOT MSVC)
+    target_compile_options(${test_name} PRIVATE -pedantic-errors -fasynchronous-unwind-tables)
+  endif()
+  if(variant MATCHES "-gcc$")
+    target_compile_definitions(${test_name} PRIVATE LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
+  endif()
+  target_link_libraries(${test_name} PRIVATE unwindtrail::itanium)
+  libunwindtrail_tests_register(${test_name})
+endforeach()
 
 # --- stacktrail as a user ---------------------------------------------------------
 # The unchanged sources of stacktrail that walk the stack (docs/stacktrail.md),

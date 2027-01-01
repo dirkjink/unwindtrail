@@ -27,6 +27,7 @@ rules, each with an ID.
 | Rule | Difference | Reason |
 | --- | --- | --- |
 | CMK-6 | C23 is `PRIVATE`, not `PUBLIC`. With MSVC, `/std:clatest` is set as an option | The public headers need only C99 or C++, so a program chooses its standard itself. Older versions of CMake know no C23 for MSVC. |
+| CODE-1 | One functional test is in C99 and one in C++98 | They show that programs in these languages can use the public headers. |
 | CODE-33 | Code that MSVC compiles uses `NULL`, `<stdbool.h>` and `_Static_assert` | MSVC 19.44 does not implement all of C23. |
 | CMK-7, LAY-2 | The package has a second target, `unwindtrail::itanium` | It is one header with macros for the library, of no use without it. |
 | CODE-9 | `libunwindtrail/compat/` is an include directory of its own for users of `unwindtrail::itanium` | Programs include `<unwind.h>` without a prefix; that is the purpose of the header. |
