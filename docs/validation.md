@@ -19,6 +19,8 @@ tested only if the tests ran on it.
 | FreeBSD 14.4, x86-64 | Clang 19 | CI | all tests passed |
 | OpenBSD 8.0, NetBSD 11.1, x86-64 | Clang 22 | CI | all tests passed |
 | DragonFly BSD 6.4.2, x86-64 | GCC 14 | CI | all tests passed |
+| FreeBSD 14.4, x86 (32-bit programs on x86-64) | Clang 19 | manual | all tests passed in a virtual machine (`f06ff2b`, 2027-01-01) |
+| NetBSD 11.1, x86 (i386) | Clang 22 | manual | all tests passed in a virtual machine (`f06ff2b`, 2027-01-01) |
 | BSDs on arm64 | | | not built |
 | Windows x64 | MSVC 19.44 | CI | all tests passed |
 | Windows x64 | clang-cl 19 | CI | all tests passed |
