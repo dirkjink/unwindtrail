@@ -2,12 +2,16 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <libunwindtrail/libunwindtrail.h>
+
 #include <support/check.h>
 #include <windows/fixture.h>
 
 #include <Windows.h>
 #include <excpt.h>
-#include <string.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <unwind.h>
 
 enum { TRACE_CAPACITY = 256 };
@@ -81,8 +85,8 @@ static void test_basic(void) {
   const _Unwind_Reason_Code result = capture(&t);
   CHECK(result == _URC_END_OF_STACK);
   CHECK(t.count >= 2);
-  /* The first reported frame is the capture() caller of _Unwind_Backtrace.
-   * Its runtime function range must contain the capture function address. */
+  // The first reported frame is the capture() caller of _Unwind_Backtrace.
+  // Its runtime function range must contain the capture function address.
   const void *first = _Unwind_FindEnclosingFunction((void *)(t.ip[0] - 1));
   CHECK(first != NULL);
   CHECK((uintptr_t)first == t.capture_region);
@@ -114,7 +118,7 @@ static void test_callbacks(void) {
   CHECK(unwindtrail_backtrace_gcc(NULL, NULL) == _URC_FATAL_PHASE1_ERROR);
 }
 
-/* A nested walk must not change the outer callback's borrowed context. */
+// A nested walk must not change the outer callback's borrowed context.
 static _Unwind_Reason_Code nested_callback(struct _Unwind_Context *ctx,
                                            void *data) {
   size_t *calls = data;
@@ -126,6 +130,7 @@ static _Unwind_Reason_Code nested_callback(struct _Unwind_Context *ctx,
   ++*calls;
   return _URC_NORMAL_STOP;
 }
+
 static void test_reentrant(void) {
   size_t calls = 0;
   CHECK(_Unwind_Backtrace(nested_callback, &calls) == _URC_NORMAL_STOP);
@@ -140,6 +145,7 @@ static _Unwind_Reason_Code raising_callback(struct _Unwind_Context *ctx,
   RaiseException(test_exception_code, 0, 0, NULL);
   return _URC_NORMAL_STOP;
 }
+
 static void test_callback_exception(void) {
   bool handled = false;
   __try {
@@ -183,6 +189,7 @@ static DWORD WINAPI thread_entry(void *data) {
   }
   return 0;
 }
+
 static void test_threads(void) {
   HANDLE handles[4];
   for (size_t i = 0; i < 4; ++i) {
@@ -197,7 +204,7 @@ static void test_threads(void) {
   }
 }
 
-static int capture_fixture(void *data) { return (int)capture((trace *)data); }
+static int capture_fixture(void *data) { return (int)capture(data); }
 static void test_dll(void) {
   trace t = {0};
   t.fixture_module = GetModuleHandleW(L"libunwindtrail-tests-fixture.dll");
@@ -213,8 +220,8 @@ __declspec(noinline) static void compare_reference(void) {
   const USHORT count =
       CaptureStackBackTrace(0, TRACE_CAPACITY, reference, NULL);
   CHECK(count >= 2);
-  /* Different capture call sites change leading frames. At least one common
-   * contiguous suffix of two return addresses must remain. */
+  // Different capture call sites change leading frames. At least one common
+  // contiguous suffix of two return addresses must remain.
   bool found = false;
   for (size_t i = 0; i + 1 < t.count && !found; ++i) {
     for (size_t j = 0; j + 1 < (size_t)count && !found; ++j) {

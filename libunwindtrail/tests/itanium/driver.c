@@ -5,11 +5,15 @@
 #include <libunwindtrail/details/platform_config.h>
 #include <libunwindtrail/libunwindtrail.h>
 
+#include <itanium/fixture.h>
 #include <support/check.h>
 #include <support/itanium_system.h>
 
 #include <stddef.h>
 #include <stdint.h>
+#if LIBUNWINDTRAIL_IS(CPU_ARM)
+#  include <itanium/without_tables.h>
+#endif
 #if !LIBUNWINDTRAIL_IS(OS_WINDOWS) && !defined(TEST_WITHOUT_SIGNAL)
 #  define TEST_SIGNAL 1
 #  include <setjmp.h>
@@ -36,7 +40,7 @@ static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque) {
   const uintptr_t ip = unwindtrail_get_ip_info(ctx, &before);
   CHECK(ip && (before == 0 || before == 1));
   CHECK(ip == unwindtrail_get_ip(ctx));
-  CHECK(unwindtrail_get_ip_info(ctx, NULL) == ip);
+  CHECK(unwindtrail_get_ip_info(ctx, nullptr) == ip);
   const uintptr_t pc = before ? ip : ip - 1;
   CHECK(pc != 0);
   const uint32_t caps = unwindtrail_get_capabilities();
@@ -73,6 +77,8 @@ static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque) {
 }
 
 typedef unwindtrail_reason_code (*capture_fn)(trace *);
+
+// Not static: dladdr() finds only exported functions.
 __attribute__((noinline)) unwindtrail_reason_code capture_site(trace *r) {
   volatile unwindtrail_reason_code ret =
       r->gcc ? unwindtrail_backtrace_gcc(collect, r)
@@ -105,7 +111,7 @@ static void test_basic(void) {
     CHECK(start == entry);
 #endif
   } else {
-    CHECK(unwindtrail_find_enclosing_function((void *)entry) == NULL);
+    CHECK(unwindtrail_find_enclosing_function((void *)entry) == nullptr);
   }
   CHECK(test_region(r.lookup[0]) == a);
   CHECK(test_region(r.lookup[1]) == b);
@@ -138,8 +144,9 @@ static void test_basic(void) {
   r = (trace){.stop_reason = UNWINDTRAIL_NORMAL_STOP};
   CHECK(capture_outer(&r) == UNWINDTRAIL_END_OF_STACK);
   CHECK(r.count >= 2 && r.count < CAPACITY);
-  CHECK(unwindtrail_find_enclosing_function(NULL) == NULL);
-  CHECK(unwindtrail_backtrace(NULL, NULL) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+  CHECK(unwindtrail_find_enclosing_function(nullptr) == nullptr);
+  CHECK(unwindtrail_backtrace(nullptr, nullptr) ==
+        UNWINDTRAIL_FATAL_PHASE1_ERROR);
 }
 
 static void test_callbacks(void) {
@@ -207,9 +214,6 @@ static test_thread_result TEST_THREAD_CALL thread_entry(void *arg) {
 
 static void test_threads(void) { test_run_threads(thread_entry); }
 
-typedef int (*fixture_cb)(void *);
-extern int fixture_invoke(fixture_cb, void *);
-
 __attribute__((noinline)) static int capture_fixture(void *data) {
   volatile int ret = (int)capture_site(data);
   return ret;
@@ -249,8 +253,8 @@ static void on_trap(int number) {
   siglongjmp(signal_return, 1);
 }
 
-// Nothing but the trap: in an optimized build it is the first instruction, and
-// the address minus 1 is in another function.
+// Not static, like capture_site(). Nothing but the trap: in an optimized build
+// it is the first instruction, and the address minus 1 is in another function.
 __attribute__((noinline)) void interrupted(void) { __builtin_trap(); }
 
 __attribute__((noinline)) void interrupted_outer(void) { interrupted(); }
@@ -263,7 +267,7 @@ static void test_signal(void) {
   action.sa_handler = on_trap;
   CHECK(sigemptyset(&action.sa_mask) == 0);
   for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
-    CHECK(sigaction(signals[i], &action, NULL) == 0);
+    CHECK(sigaction(signals[i], &action, nullptr) == 0);
   }
   if (sigsetjmp(signal_return, 1) == 0) {
     interrupted_outer();
@@ -303,9 +307,6 @@ static void test_signal(void) {
 #endif
 
 #if LIBUNWINDTRAIL_IS(CPU_ARM)
-unwindtrail_reason_code capture_without_tables(unwindtrail_trace_fn callback,
-                                               void *data);
-
 static void test_without_tables(void) {
   trace r = {.stop_reason = UNWINDTRAIL_NORMAL_STOP};
   CHECK(capture_without_tables(collect, &r) == UNWINDTRAIL_FATAL_PHASE1_ERROR);

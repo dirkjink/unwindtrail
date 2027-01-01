@@ -9,7 +9,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 typedef struct result {
   size_t count;
@@ -40,13 +39,13 @@ static unwindtrail_push_state state(result *r, size_t skip, size_t limit,
 static void test_sequence(void) {
   result r = {0};
   unwindtrail_push_state s = state(&r, 1, 10, UNWINDTRAIL_CALLBACK_PROPAGATE);
-  unwindtrail_context f = {.ip = 0x101}; /* CFA unavailable; don't invent SP. */
+  unwindtrail_context f = {.ip = 0x101};  // CFA unavailable; don't invent SP.
   CHECK(unwindtrail_push_frame(&s, &f) && r.count == 0);
   f.ip = 0x200;
   f.ip_before_instruction = true;
   CHECK(unwindtrail_push_frame(&s, &f) && r.count == 1 && r.last_before);
   CHECK(r.last_ip == 0x200);
-  /* Equal CFA/IP can be legitimate; provider owns progression. */
+  // Equal CFA/IP can be legitimate; the unwinder owns progression.
   CHECK(unwindtrail_push_frame(&s, &f) && r.count == 2);
   f.ip = 0;
   CHECK(!unwindtrail_push_frame(&s, &f) && r.count == 2);
@@ -56,7 +55,7 @@ static void test_sequence(void) {
 
 static void test_stops(void) {
   const unwindtrail_callback_policy policies[] = {
-      UNWINDTRAIL_CALLBACK_PROPAGATE, UNWINDTRAIL_CALLBACK_GCC_SEH};
+      UNWINDTRAIL_CALLBACK_PROPAGATE, UNWINDTRAIL_CALLBACK_GCC};
   for (size_t i = 0; i < sizeof policies / sizeof policies[0]; ++i) {
     result r = {.stop_at = 1, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
     unwindtrail_push_state s = state(&r, 0, 1, policies[i]);

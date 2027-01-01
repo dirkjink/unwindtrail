@@ -46,7 +46,7 @@ int stacktrail_report_frame(const struct stacktrail_state *state,
   return cb(data, pc, file, line, name);
 }
 
-/* Deterministic symbolizer substitute, deliberately not a DWARF/PDB test. */
+// Deterministic symbolizer substitute, deliberately not a DWARF/PDB test.
 int stacktrail_pcinfo(struct stacktrail_state *state, uintptr_t pc,
                       stacktrail_full_callback callback,
                       stacktrail_error_callback error_callback, void *data) {

@@ -10,9 +10,9 @@
 #include <stdint.h>
 #include <string.h>
 
-/* Synthetic metadata and an instrumented replacement for RtlVirtualUnwind2.
- * The mock verifies status propagation, stack bounds and raw machine PC
- * handling; no generated code or exception handler is executed. */
+// Synthetic metadata and an instrumented replacement for RtlVirtualUnwind2.
+// The mock verifies status propagation, stack bounds and raw machine PC
+// handling; no generated code or exception handler is executed.
 static DWORD64 expected_base;
 static DWORD64 expected_low;
 static DWORD64 expected_high;
@@ -39,9 +39,9 @@ static void test_metadata(const char *name) {
   unsigned char *page =
       VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
   CHECK(page != NULL);
-  memset(page, 0x90, 4096); /* NOPs: not an epilogue. */
-  /* Two otherwise identical frame descriptors, with only E/U handler flags.
-   * UNWIND_INFO: v1, no prolog/slots, no frame register, handler RVA. */
+  memset(page, 0x90, 4096);  // NOPs: not an epilogue.
+  // Two otherwise identical frame descriptors, with only E/U handler flags.
+  // UNWIND_INFO: v1, no prolog/slots, no frame register, handler RVA.
   const unsigned char eh[] = {0x09, 0, 0, 0, 0x00, 0x03, 0, 0};
   const unsigned char uh[] = {0x11, 0, 0, 0, 0x00, 0x03, 0, 0};
   memcpy(page + 0x200, eh, sizeof eh);
@@ -62,8 +62,8 @@ static void test_metadata(const char *name) {
   CHECK(unwindtrail_find_enclosing_function(page + 0x1c0) == NULL);
 
   for (unsigned variant = 0; variant < 2; ++variant) {
-    /* Always execute legacy; also execute the actual modern API when
-     * exported. If unavailable, the second iteration remains legacy. */
+    // Always execute legacy; also execute the actual modern API when
+    // exported. If unavailable, the second iteration remains legacy.
     DWORD64 stack[4] = {base + 0x120, base + 0x190, base + 0x40, 0};
     unwindtrail_x64_state state = {0};
     state.context.Rip = base + 0x40;
@@ -89,7 +89,7 @@ static void test_metadata(const char *name) {
             unwindtrail_get_language_specific_data(&snapshot) == 0);
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_END);
     } else if (strcmp(name, "boundary") == 0) {
-      stack[0] = base + 0x180; /* Exact end of the first function. */
+      stack[0] = base + 0x180;  // Exact end of the first function.
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_OK);
       CHECK(snapshot.region_start == base + 0x100);
       CHECK(unwindtrail_get_language_specific_data(&snapshot) == 0);
@@ -124,8 +124,8 @@ static void test_metadata(const char *name) {
   CHECK(VirtualFree(page, 0, MEM_RELEASE));
 }
 
-/* Synthetic executable mapping with intentionally no unwind metadata.
- * No generated code is ever executed. It tests the leaf fallback directly. */
+// Synthetic executable mapping with intentionally no unwind metadata.
+// No generated code is ever executed. It tests the leaf fallback directly.
 static void test_leaf(const char *name) {
   void *page =
       VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READ);

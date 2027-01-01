@@ -11,20 +11,19 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
-/* Deterministic backend, but use the production walk core, accessors and
- * actual shim, and call the unmodified Stacktrail entry points. */
+// Deterministic backend, but use the production walk core, accessors and
+// the real adapter, and call the unmodified Stacktrail entry points.
 typedef struct input_frame {
   uintptr_t ip;
   bool before;
 } input_frame;
 
 static const input_frame normal[] = {
-    {0x101, false}, /* stacktrail_simple/full itself (first callback) */
-    {0x201, false}, /* caller */
-    {0x301, false}, /* caller's caller */
-    {0x301, false}  /* recursion: same IP, different SP */
+    {0x101, false},  // stacktrail_simple/full itself (first callback)
+    {0x201, false},  // caller
+    {0x301, false},  // caller's caller
+    {0x301, false}   // recursion: same IP, different SP
 };
 static const input_frame interrupted[] = {
     {0x101, false}, {0x201, true}, {0x301, false}};
@@ -81,7 +80,7 @@ unwindtrail_reason_code unwindtrail_backtrace(unwindtrail_trace_fn callback,
 
 unwindtrail_reason_code unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback,
                                                   void *user_data) {
-  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_GCC_SEH);
+  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_GCC);
 }
 
 typedef struct result {
@@ -116,7 +115,7 @@ static void error(void *opaque, const char *message, int code) {
 }
 
 static void check_stop(void) {
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
+#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
   CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 #else
   CHECK(last_reason == UNWINDTRAIL_END_OF_STACK);
@@ -159,9 +158,9 @@ static void test_ip(void) {
   CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
   CHECK(r.count == 2 && r.pc[1] == 0x300);
 #if defined(TEST_GETIPINFO)
-  CHECK(r.pc[0] == 0x201); /* interrupted PC must not be decremented */
+  CHECK(r.pc[0] == 0x201);  // interrupted PC must not be decremented
 #else
-  CHECK(r.pc[0] == 0x200); /* upstream fallback cannot distinguish it */
+  CHECK(r.pc[0] == 0x200);  // upstream fallback cannot distinguish it
 #endif
   RESET(invalid, UNWINDTRAIL_STEP_END);
   r = (result){0};
@@ -177,7 +176,7 @@ static void test_ip(void) {
   RESET(normal, UNWINDTRAIL_STEP_ERROR);
   r = (result){0};
   CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == 0);
-  /* stacktrail reports that the trace is incomplete. */
+  // stacktrail reports that the trace is incomplete.
   CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR && r.count == 3 &&
         r.errors == 1);
 }
@@ -232,8 +231,8 @@ static void test_full(void) {
   state.inline_pc = 0x200;
   r = (result){.stop_at = 1, .stop_value = 9};
   CHECK(stacktrail_full(&state, 1, receive_full, error, &r) == 9);
-  /* Two reports for one physical frame: skip the first inline report,
-   * retain the second; the walker must not advance another frame. */
+  // Two reports for one physical frame: skip the first inline report,
+  // retain the second; the walker must not advance another frame.
   CHECK(r.count == 1 && r.pc[0] == 0x200 && attempts == 2);
   CHECK(state.symbol_calls == 1 && r.errors == 0);
   check_stop();

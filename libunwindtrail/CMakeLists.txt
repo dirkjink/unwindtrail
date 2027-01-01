@@ -277,8 +277,8 @@ if(libunwindtrail_unit_tests)
     target_include_directories(${test_name} PRIVATE
       ${PROJECT_SOURCE_DIR}/tests ${stacktrail_dir}/include ${stacktrail_dir}/upstream)
     target_compile_definitions(${test_name} PRIVATE
-      $<$<STREQUAL:${variant},gcc-ipinfo>:LIBUNWINDTRAIL_ITANIUM_GCC_SEH>
-      $<$<STREQUAL:${variant},gcc-ip>:LIBUNWINDTRAIL_ITANIUM_GCC_SEH>
+      $<$<STREQUAL:${variant},gcc-ipinfo>:LIBUNWINDTRAIL_ITANIUM_GCC>
+      $<$<STREQUAL:${variant},gcc-ip>:LIBUNWINDTRAIL_ITANIUM_GCC>
       $<$<STREQUAL:${variant},llvm-ipinfo>:TEST_GETIPINFO>
       $<$<STREQUAL:${variant},gcc-ipinfo>:TEST_GETIPINFO>)
     add_test(NAME ${test_name} COMMAND ${test_name})

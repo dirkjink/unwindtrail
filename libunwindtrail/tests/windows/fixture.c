@@ -6,6 +6,6 @@
 #include <windows/fixture.h>
 
 __declspec(noinline) int fixture_invoke(fixture_callback cb, void *data) {
-  volatile int result = cb(data); /* prevents tail-call elimination */
+  volatile int result = cb(data);  // prevents tail-call elimination
   return result;
 }

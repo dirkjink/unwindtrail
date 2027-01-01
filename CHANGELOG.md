@@ -15,6 +15,10 @@
 - Removed: `unwindtrail_get_text_rel_base()`, `UNWINDTRAIL_CAP_TEXT_REL_BASE` and
   `_Unwind_GetTextRelBase`
   ([decision 0002](docs/decisions/0002-extent-of-the-api.md)).
+- Changed: `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` is now `LIBUNWINDTRAIL_ITANIUM_GCC`: it
+  applies to every system, not only to Windows. The old name has no effect.
+- Changed: `unwindtrail_find_enclosing_function()` takes a `const void *`.
+  `_Unwind_FindEnclosingFunction` keeps its type.
 - The tests use the current sources of stacktrail, which now walks the stack with
   this library. The patch for it is gone.
 

@@ -8,10 +8,11 @@
 
 #include <support/check.h>
 
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
-// Every capability bit against the feature the configuration found.
+// Every capability bit against what the configuration found.
 static void test_capabilities(void) {
   const uint32_t caps = unwindtrail_get_capabilities();
   const struct {
@@ -23,10 +24,14 @@ static void test_capabilities(void) {
       {UNWINDTRAIL_CAP_REGION_START, LIBUNWINDTRAIL_HAVE_REGION_START},
       {UNWINDTRAIL_CAP_LSDA, LIBUNWINDTRAIL_HAVE_LSDA},
       {UNWINDTRAIL_CAP_FIND_ENCLOSING, LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING},
+      {UNWINDTRAIL_CAP_X64_GR, LIBUNWINDTRAIL_IS(CPU_X86_64)},
   };
+  uint32_t known = 0;
   for (size_t i = 0; i < sizeof features / sizeof features[0]; ++i) {
     CHECK(((caps & features[i].bit) != 0) == features[i].available);
+    known |= features[i].bit;
   }
+  CHECK((caps & ~known) == 0);
 }
 
 // The addresses at the edges of the correction LIBUNWINDTRAIL_FIND_PC_BIAS.
@@ -54,8 +59,8 @@ int main(void) {
   // What is tested: the backend for <unwind.h> against the features that the
   //   configuration found in the unwinder (itanium_features.h).
   // Success criteria: exactly the capability bits of the features found are
-  //   set, never the Windows-only one, and the lookup of a function accepts
-  //   its first byte and rejects addresses that the correction for the
+  //   set, that for a register only on x86-64, and the lookup of a function
+  //   accepts its first byte and rejects addresses that the correction for the
   //   unwinder would move past the end of the address space.
   // Why it matters: programs decide by these bits whether a zero means "no
   //   data" or "not supported", and the correction differs between GCC's and

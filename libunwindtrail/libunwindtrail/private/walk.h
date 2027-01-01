@@ -10,11 +10,11 @@
 
 enum { UNWINDTRAIL_REGISTER_COUNT = 17, UNWINDTRAIL_MAX_FRAMES = 4096 };
 
-typedef unwindtrail_ptr (*unwindtrail_handler_data_fn)(const void *);
+typedef uintptr_t (*unwindtrail_handler_data_fn)(const void *);
 
 struct unwindtrail_context {
   uintptr_t ip;
-  uintptr_t sp; /* Windows cursor SP; Unix native CFA, never checked as SP */
+  uintptr_t sp;  // Windows cursor SP; Unix native CFA, never checked as SP
   uintptr_t region_start;
   uintptr_t registers[UNWINDTRAIL_REGISTER_COUNT];
   uint32_t valid_registers;
@@ -32,19 +32,19 @@ typedef unwindtrail_step_result (*unwindtrail_step_fn)(void *,
                                                        unwindtrail_context *);
 
 typedef struct unwindtrail_limits {
-  uintptr_t low;  /* inclusive */
-  uintptr_t high; /* exclusive; SP itself may equal high */
+  uintptr_t low;   // inclusive
+  uintptr_t high;  // exclusive; SP itself may equal high
 } unwindtrail_limits;
 
 typedef enum unwindtrail_callback_policy {
   UNWINDTRAIL_CALLBACK_PROPAGATE,
-  UNWINDTRAIL_CALLBACK_GCC_SEH
+  UNWINDTRAIL_CALLBACK_GCC
 } unwindtrail_callback_policy;
 
-/* Delivers frames to the program: skip, IP validation, callback policy and
- * limit. A backend whose unwinder calls back uses it directly,
- * unwindtrail_walk() for one that steps.
- * The callback is not null, the limit not 0: the public functions see to it. */
+// Delivers frames to the program: skip, IP validation, callback policy and
+// limit. A backend whose unwinder calls back uses it directly,
+// unwindtrail_walk() for one that steps.
+// The callback is not null, the limit not 0: the public functions see to it.
 typedef struct unwindtrail_push_state {
   unwindtrail_trace_fn callback;
   void *data;
@@ -61,7 +61,7 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
 unwindtrail_reason_code unwindtrail_push_finish(
     const unwindtrail_push_state *state, bool native_end);
 
-/* Normalize IP for attribution, not for epilogue instruction decoding. */
+// Normalize IP for attribution, not for epilogue instruction decoding.
 bool unwindtrail_lookup_pc(uintptr_t ip, bool return_address, uintptr_t *pc);
 bool unwindtrail_function_range(uintptr_t base, uint32_t begin_rva,
                                 uint32_t end_rva, uintptr_t lookup_pc,
@@ -69,7 +69,7 @@ bool unwindtrail_function_range(uintptr_t base, uint32_t begin_rva,
 bool unwindtrail_valid_sp(unwindtrail_limits limits, uintptr_t sp);
 bool unwindtrail_valid_stack_read(unwindtrail_limits limits, uintptr_t address,
                                   size_t size);
-/* Takes the frames from step() and checks that they stay on the stack. */
+// Takes the frames from step() and checks that they stay on the stack.
 unwindtrail_reason_code unwindtrail_walk(
     unwindtrail_step_fn step, void *state, uintptr_t initial_sp,
     unwindtrail_limits limits, size_t max_frames, unwindtrail_trace_fn callback,

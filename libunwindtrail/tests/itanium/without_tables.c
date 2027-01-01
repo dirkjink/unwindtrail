@@ -5,10 +5,9 @@
 // Compiled without unwind tables (CMakeLists.txt), as C code for 32-bit ARM is
 // by default.
 
-#include <libunwindtrail/libunwindtrail.h>
+#include <itanium/without_tables.h>
 
-unwindtrail_reason_code capture_without_tables(unwindtrail_trace_fn callback,
-                                               void *data);
+#include <libunwindtrail/libunwindtrail.h>
 
 __attribute__((noinline)) unwindtrail_reason_code
 capture_without_tables(unwindtrail_trace_fn callback, void *data) {

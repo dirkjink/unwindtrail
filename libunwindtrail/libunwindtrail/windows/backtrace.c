@@ -17,8 +17,8 @@
 #endif
 _Static_assert(sizeof(uintptr_t) == 8, "x64 pointers required");
 
-/* Only guard access faults caused while inspecting metadata/stack memory.
- * Never intercept exceptions from the user's trace callback. */
+// Only guard access faults caused while inspecting metadata/stack memory.
+// Never intercept exceptions from the user's trace callback.
 static int access_filter(DWORD code) {
   return code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_IN_PAGE_ERROR
              ? EXCEPTION_EXECUTE_HANDLER
@@ -77,8 +77,8 @@ typedef struct unwindtrail_function {
   uintptr_t end;
 } unwindtrail_function;
 
-/* A recovered return address belongs to the preceding instruction for
- * attribution. Never pass the middle of a CALL instruction as ControlPc. */
+// A recovered return address belongs to the preceding instruction for
+// attribution. Never pass the middle of a CALL instruction as ControlPc.
 static bool lookup_function(uintptr_t ip, bool return_address,
                             unwindtrail_function *function) {
   uintptr_t pc = 0;
@@ -99,7 +99,7 @@ unwindtrail_virtual_unwind2_fn unwindtrail_resolve_unwind2(void) {
   const FARPROC proc =
       module ? GetProcAddress(module, "RtlVirtualUnwind2") : NULL;
   unwindtrail_virtual_unwind2_fn resolved = NULL;
-  /* Windows x64 represents both function pointer types identically. */
+  // Windows x64 represents both function pointer types identically.
   _Static_assert(sizeof resolved == sizeof proc, "function pointer size");
   memcpy(&resolved, &proc, sizeof resolved);
   return resolved;
@@ -115,9 +115,9 @@ static bool virtual_unwind(const unwindtrail_x64_state *state,
   *handler_data = NULL;
   *handler_routine = NULL;
 
-  /* Windows requires a ControlPc within the described function range.
-   * A return address at its exclusive end is valid for attribution, but
-   * the prior byte is not necessarily a valid instruction boundary. */
+  // Windows requires a ControlPc within the described function range.
+  // A return address at its exclusive end is valid for attribution, but
+  // the prior byte is not necessarily a valid instruction boundary.
   if (!function.entry || context->Rip < function.begin ||
       context->Rip >= function.end ||
       !executable_address((uintptr_t)context->Rip)) {
@@ -132,7 +132,7 @@ static bool virtual_unwind(const unwindtrail_x64_state *state,
                        function.entry, context, &machine, handler_data,
                        &establisher, NULL, &low, &high, handler_routine, 0);
     if (status != 0) {
-      return false; /* Do not retry a rejected unwind with weaker checks. */
+      return false;  // Do not retry a rejected unwind with weaker checks.
     }
     *machine_frame = machine != FALSE;
   } else {
@@ -143,9 +143,9 @@ static bool virtual_unwind(const unwindtrail_x64_state *state,
   return true;
 }
 
-/* Lazy read-only inspection; query the current frame on a copy, not the
- * next frame's handler metadata. The routine pointer is never invoked. */
-static unwindtrail_ptr get_handler_data(const void *opaque) {
+// Lazy read-only inspection; query the current frame on a copy, not the
+// next frame's handler metadata. The routine pointer is never invoked.
+static uintptr_t get_handler_data(const void *opaque) {
   const unwindtrail_x64_state *state = opaque;
   __try {
     unwindtrail_function function;
@@ -168,7 +168,7 @@ static unwindtrail_ptr get_handler_data(const void *opaque) {
         return 0;
       }
       if (routine && data) {
-        return (unwindtrail_ptr)data;
+        return (uintptr_t)data;
       }
     }
     return 0;
@@ -182,8 +182,8 @@ static void set_reg(unwindtrail_context *frame, unsigned reg, DWORD64 value) {
   frame->valid_registers |= UINT32_C(1) << reg;
 }
 
-/* Nonvolatile registers can be reconstructed by Windows unwind metadata.
- * Volatile registers from older frames cannot generally be recovered. */
+// Nonvolatile registers can be reconstructed by Windows unwind metadata.
+// Volatile registers from older frames cannot generally be recovered.
 static void snapshot(const unwindtrail_x64_state *state,
                      unwindtrail_context *frame) {
   const CONTEXT *context = &state->context;
@@ -215,7 +215,7 @@ static unwindtrail_step_result step_impl(unwindtrail_x64_state *state,
   if (!unwindtrail_valid_sp(state->limits, old_sp)) {
     return UNWINDTRAIL_STEP_ERROR;
   }
-  if (!old_ip) {
+  if (old_ip == 0) {
     return UNWINDTRAIL_STEP_END;
   }
   if (!unwindtrail_valid_stack_read(state->limits, old_sp, sizeof(DWORD64)) ||
@@ -227,7 +227,7 @@ static unwindtrail_step_result step_impl(unwindtrail_x64_state *state,
     return UNWINDTRAIL_STEP_ERROR;
   }
 
-  /* Transactional: failed OS unwinds must not partially update our cursor. */
+  // Transactional: failed OS unwinds must not partially update our cursor.
   CONTEXT next = state->context;
   bool machine_frame = false;
   if (function.entry) {
@@ -238,7 +238,7 @@ static unwindtrail_step_result step_impl(unwindtrail_x64_state *state,
       return UNWINDTRAIL_STEP_ERROR;
     }
   } else {
-    /* No entry is normally a leaf function; this is best effort. */
+    // No entry is normally a leaf function; this is best effort.
     DWORD64 return_ip = 0;
     memcpy(&return_ip, (const void *)old_sp, sizeof return_ip);
     next.Rip = return_ip;
@@ -268,16 +268,16 @@ static unwindtrail_step_result step_impl(unwindtrail_x64_state *state,
 
 unwindtrail_step_result unwindtrail_x64_step(void *opaque,
                                              unwindtrail_context *frame) {
-  /* User callback runs in unwindtrail_walk(), outside this guard. */
+  // User callback runs in unwindtrail_walk(), outside this guard.
   __try {
-    return step_impl((unwindtrail_x64_state *)opaque, frame);
+    return step_impl(opaque, frame);
   } __except (access_filter(GetExceptionCode())) {
     return UNWINDTRAIL_STEP_ERROR;
   }
 }
 
-/* Capture in EACH public entry, not in a helper which has already returned.
- * Both entry points therefore start at their caller (no added shim frame). */
+// Capture in EACH public entry, not in a helper which has already returned.
+// Both entry points therefore start at their caller (no added frame).
 #define LIBUNWINDTRAIL_BACKTRACE_BODY(policy)                         \
   if (!callback) {                                                    \
     return UNWINDTRAIL_FATAL_PHASE1_ERROR;                            \
@@ -297,11 +297,11 @@ unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {
 
 __declspec(noinline) unwindtrail_reason_code
 unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data) {
-  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC_SEH);
+  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC);
 }
 #undef LIBUNWINDTRAIL_BACKTRACE_BODY
 
-void *unwindtrail_find_enclosing_function(void *pc) {
+void *unwindtrail_find_enclosing_function(const void *pc) {
   __try {
     unwindtrail_function function;
     return lookup_function((uintptr_t)pc, false, &function)

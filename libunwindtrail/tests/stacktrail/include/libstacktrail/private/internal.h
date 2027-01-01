@@ -5,8 +5,8 @@
 #pragma once
 #include <libstacktrail/stacktrail.h>  // IWYU pragma: export
 
-/* Narrow, test-only substitutes for the non-unwind dependencies of the
- * two upstream entry points. Not an ABI-compatible Stacktrail state. */
+// Narrow, test-only substitutes for the non-unwind dependencies of the
+// two upstream entry points. Not an ABI-compatible Stacktrail state.
 typedef int (*fileline)(struct stacktrail_state *, uintptr_t,
                         stacktrail_full_callback, stacktrail_error_callback,
                         void *);

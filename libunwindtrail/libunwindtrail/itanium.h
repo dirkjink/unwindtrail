@@ -21,7 +21,7 @@
 /// [Differences from
 /// unwind.h](https://dirkjink.github.io/unwindtrail/differences/).
 ///
-/// Define `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` before the first include for the
+/// Define `LIBUNWINDTRAIL_ITANIUM_GCC` before the first include for the
 /// conventions of GCC: a callback that stops the walk gives
 /// `_URC_FATAL_PHASE1_ERROR`, and `_Unwind_GetLanguageSpecificData()` returns
 /// a pointer.
@@ -49,10 +49,10 @@
 #define _URC_HANDLER_FOUND UNWINDTRAIL_HANDLER_FOUND
 #define _URC_INSTALL_CONTEXT UNWINDTRAIL_INSTALL_CONTEXT
 #define _URC_CONTINUE_UNWIND UNWINDTRAIL_CONTINUE_UNWIND
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
+#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
 #  define _Unwind_Backtrace unwindtrail_backtrace_gcc
-/* GCC's SEH backend has no data-relative base and answers 0. Offered only with
- * the library's own backend for Windows, not on top of an <unwind.h>. */
+// GCC's SEH backend has no data-relative base and answers 0. Offered only with
+// the library's own backend for Windows, not on top of an <unwind.h>.
 #  if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
 static inline _Unwind_Ptr unwindtrail_itanium_data_base(
     unwindtrail_context *context) {
@@ -94,11 +94,14 @@ static inline _Unwind_Ptr unwindtrail_itanium_region(
     unwindtrail_context *context) {
   return unwindtrail_get_region_start(context);
 }
+static inline void *unwindtrail_itanium_enclosing(void *pc) {
+  return unwindtrail_find_enclosing_function(pc);
+}
 #define _Unwind_GetIP unwindtrail_itanium_ip
 #define _Unwind_GetIPInfo unwindtrail_itanium_ip_info
 #define _Unwind_GetCFA unwindtrail_itanium_cfa
 #define _Unwind_GetGR unwindtrail_itanium_gr
 #define _Unwind_GetRegionStart unwindtrail_itanium_region
-#define _Unwind_FindEnclosingFunction unwindtrail_find_enclosing_function
+#define _Unwind_FindEnclosingFunction unwindtrail_itanium_enclosing
 // NOLINTEND(bugprone-reserved-identifier,readability-identifier-naming)
 /// \endcond

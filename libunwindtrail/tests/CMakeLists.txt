@@ -101,7 +101,7 @@ endif()
 libunwindtrail_tests_add(example SOURCES example/driver.c LIBRARIES unwindtrail::itanium)
 libunwindtrail_tests_add(adapter SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium)
 libunwindtrail_tests_add(adapter-gcc SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium
-  DEFINITIONS LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
+  DEFINITIONS LIBUNWINDTRAIL_ITANIUM_GCC)
 
 # --- The languages of the public headers -----------------------------------------------
 # The oldest standards the headers are meant for, C99 and C++98
@@ -125,7 +125,7 @@ foreach(variant IN ITEMS c99 c99-gcc cxx98 cxx98-gcc)
     target_compile_options(${test_name} PRIVATE -pedantic-errors -fasynchronous-unwind-tables)
   endif()
   if(variant MATCHES "-gcc$")
-    target_compile_definitions(${test_name} PRIVATE LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
+    target_compile_definitions(${test_name} PRIVATE LIBUNWINDTRAIL_ITANIUM_GCC)
   endif()
   target_link_libraries(${test_name} PRIVATE unwindtrail::itanium)
   libunwindtrail_tests_register(${test_name})
@@ -142,6 +142,6 @@ foreach(variant IN ITEMS stacktrail stacktrail-gcc)
   libunwindtrail_tests_add(${variant}
     SOURCES stacktrail/driver.c stacktrail/stubs.c ${stacktrail_sources}
     LIBRARIES unwindtrail::itanium ${CMAKE_DL_LIBS}
-    DEFINITIONS TEST_GETIPINFO $<$<STREQUAL:${variant},stacktrail-gcc>:LIBUNWINDTRAIL_ITANIUM_GCC_SEH>)
+    DEFINITIONS TEST_GETIPINFO $<$<STREQUAL:${variant},stacktrail-gcc>:LIBUNWINDTRAIL_ITANIUM_GCC>)
   target_include_directories(libunwindtrail-tests.${variant} PRIVATE stacktrail/include stacktrail/upstream)
 endforeach()

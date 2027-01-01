@@ -70,7 +70,7 @@ unwinder has them; where they behave differently is on the page
 | _Unwind_FindEnclosingFunction (LSB/GCC) | Available | Exact PC in a valid runtime-function range; no symbols/leaf function extent |
 | _Unwind_Resume_or_Rethrow (LSB/GCC) | Not offered | Real exception continuation |
 | _Unwind_GetTextRelBase (GCC extension) | Not offered | Only Windows had an answer, the base address of the module ([decision 0002](decisions/0002-extent-of-the-api.md)) |
-| _Unwind_GetDataRelBase (GCC extension) | Always 0, as in GCC SEH | Zero in opt-in GCC shim, as GCC SEH does; LLVM does not implement these relative-base operations generically |
+| _Unwind_GetDataRelBase (GCC extension) | Always 0, as in GCC SEH | Zero in opt-in GCC mode, as GCC SEH does; LLVM does not implement these relative-base operations generically |
 | _Unwind_Find_FDE / _Unwind_Find_registered_FDE / __register_frame family | Not offered | DWARF FDE structure/registration; PE runtime-function entries are not FDEs |
 | _Unwind_Exception / _Unwind_Action / _Unwind_Stop_Fn / personality / __cxa_* | Not offered | Actual EH types and protocols |
 
@@ -81,7 +81,7 @@ equivalents. The other six original Level I functions and the LSB
 exception-resume extension cannot be honestly offered as read-only
 operations. Full Itanium Level I conformance is neither claimed nor a
 goal.
-The GCC mode is not a binary shim or a complete behavior clone.
+The GCC mode is not a binary replacement or a complete behavior clone.
 
 ## Deliberate incompatibilities and known limits
 
