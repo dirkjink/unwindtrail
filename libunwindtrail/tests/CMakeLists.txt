@@ -85,6 +85,17 @@ libunwindtrail_tests_setup(libunwindtrail-tests-fixture)
 libunwindtrail_tests_add(${platform}
   SOURCES ${platform}/driver.c
   LIBRARIES unwindtrail::itanium libunwindtrail-tests-fixture ${platform_libraries})
+if(platform STREQUAL "itanium")
+  # Only the test for 32-bit ARM calls it.
+  target_sources(libunwindtrail-tests.itanium PRIVATE itanium/without_tables.c)
+  set_source_files_properties(itanium/without_tables.c PROPERTIES
+    COMPILE_OPTIONS "-fno-asynchronous-unwind-tables;-fno-unwind-tables")
+  if(CMAKE_CROSSCOMPILING_EMULATOR MATCHES "qemu-(i386|ppc64le)")
+    # There the unwinder of GCC itself crashes at the frame that QEMU 8.2 puts
+    # below a signal handler, also without this library.
+    target_compile_definitions(libunwindtrail-tests.itanium PRIVATE TEST_WITHOUT_SIGNAL)
+  endif()
+endif()
 
 # --- The source adapter for <unwind.h> ------------------------------------------------
 libunwindtrail_tests_add(example SOURCES example/driver.c LIBRARIES unwindtrail::itanium)

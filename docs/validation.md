@@ -71,4 +71,7 @@ Every test with what it checks and why:
 
 - The tests with stacktrail build the two source files of stacktrail that walk
   the stack, with substitutes for the rest. They do not build stacktrail.
-- No test damages the real stack or interrupts a program with a signal.
+- No test damages the real stack.
+- The test that takes a backtrace in a signal handler is left out on Windows, and in
+  QEMU for i386 and ppc64le, where the unwinder of GCC crashes at the frame of the
+  emulator. On macOS, OpenBSD and 32-bit ARM it accepts a walk that ends at the handler.

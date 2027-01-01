@@ -10,12 +10,20 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#if !LIBUNWINDTRAIL_IS(OS_WINDOWS) && !defined(TEST_WITHOUT_SIGNAL)
+#  define TEST_SIGNAL 1
+#  include <setjmp.h>
+#  include <signal.h>
+#  include <stdio.h>
+#  include <string.h>
+#endif
 
 enum { CAPACITY = 128 };
 
 typedef struct trace {
   uintptr_t ip[CAPACITY], lookup[CAPACITY], region[CAPACITY], cfa[CAPACITY];
   size_t count;
+  bool before[CAPACITY];
   size_t stop_at;
   unwindtrail_reason_code stop_reason;
   bool gcc;
@@ -58,6 +66,7 @@ static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque) {
   }
   r->ip[r->count] = ip;
   r->lookup[r->count] = pc;
+  r->before[r->count] = before != 0;
   r->cfa[r->count] = unwindtrail_get_cfa(ctx);
   r->region[r->count++] = unwindtrail_get_region_start(ctx);
   return r->count == r->stop_at || r->count == CAPACITY ? r->stop_reason
@@ -225,21 +234,110 @@ static void test_dso(void) {
   CHECK(seen);
 }
 
+#if defined(TEST_SIGNAL)
+typedef void (*signal_fn)(void);
+
+// Written by the signal handler, which has no other way to the test.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
+static trace signal_trace;
+static unwindtrail_reason_code signal_result;
+static sigjmp_buf signal_return;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+static void on_trap(int number) {
+  (void)number;
+  signal_result = capture_site(&signal_trace);
+  siglongjmp(signal_return, 1);
+}
+
+// Nothing but the trap: in an optimized build it is the first instruction, and
+// the address minus 1 is in another function.
+__attribute__((noinline)) void interrupted(void) { __builtin_trap(); }
+
+__attribute__((noinline)) void interrupted_outer(void) { interrupted(); }
+
+static void test_signal(void) {
+  // Processors differ in the signal of a trap.
+  static const int signals[] = {SIGILL, SIGTRAP, SIGABRT};
+  struct sigaction action;
+  memset(&action, 0, sizeof action);
+  action.sa_handler = on_trap;
+  CHECK(sigemptyset(&action.sa_mask) == 0);
+  for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
+    CHECK(sigaction(signals[i], &action, NULL) == 0);
+  }
+  if (sigsetjmp(signal_return, 1) == 0) {
+    interrupted_outer();
+  }
+  const uintptr_t inner =
+      test_region(TEST_FUNCTION_ADDRESS(signal_fn, interrupted));
+  const uintptr_t outer =
+      test_region(TEST_FUNCTION_ADDRESS(signal_fn, interrupted_outer));
+  CHECK(inner && outer && inner != outer);
+  CHECK(signal_trace.count >= 2);
+  size_t at = 0;
+  while (at < signal_trace.count &&
+         test_region(signal_trace.lookup[at]) != inner) {
+    ++at;
+  }
+#  if LIBUNWINDTRAIL_IS(OS_MACOS) || LIBUNWINDTRAIL_IS(OS_OPENBSD) || \
+      LIBUNWINDTRAIL_IS(CPU_ARM)
+  // These unwinders can end at the handler: nothing describes the frame that
+  // the system puts below it.
+  if (at == signal_trace.count) {
+    printf("note: the unwinder ends at the signal handler\n");
+    return;
+  }
+#  endif
+  CHECK(at + 1 < signal_trace.count);
+  CHECK(test_region(signal_trace.lookup[at + 1]) == outer);
+  CHECK(signal_result == UNWINDTRAIL_END_OF_STACK);
+#  if !LIBUNWINDTRAIL_IS(OS_MACOS) && !LIBUNWINDTRAIL_IS(CPU_ARM)
+  if (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_IP_INFO) {
+    for (size_t i = 0; i < signal_trace.count; ++i) {
+      CHECK(signal_trace.before[i] == (i == at));
+    }
+  }
+#  endif
+}
+#endif
+
+#if LIBUNWINDTRAIL_IS(CPU_ARM)
+unwindtrail_reason_code capture_without_tables(unwindtrail_trace_fn callback,
+                                               void *data);
+
+static void test_without_tables(void) {
+  trace r = {.stop_reason = UNWINDTRAIL_NORMAL_STOP};
+  CHECK(capture_without_tables(collect, &r) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+  CHECK(r.count == 0);
+}
+#endif
+
 int main(void) {
   // What is tested: backtraces with the real unwinder of the system: the
   //   first frame, results of the callback, recursion, a walk within a
-  //   callback, several threads, and a frame in a shared library.
+  //   callback, several threads, a frame in a shared library, and a walk in
+  //   a signal handler. On 32-bit ARM also a caller without unwind tables.
   // Success criteria: the first frame is the caller of the library, each
   //   function appears where the test called it, and every query agrees with
-  //   the capability bits.
+  //   the capability bits. Only the address of the interrupted function is
+  //   reported as one before the instruction, and its caller follows. A
+  //   caller without tables gives an error and no frame.
   // Why it matters: unwinders differ between systems and compilers; only a
   //   real stack shows that the first frame and the optional queries are
-  //   right.
+  //   right. With a wrong mark on an interrupted address, a crash report names
+  //   the wrong line; with a wrong result, an empty trace counts as complete.
   test_basic();
   test_callbacks();
   test_recursion();
   test_reentrant();
   test_threads();
   test_dso();
+#if defined(TEST_SIGNAL)
+  test_signal();
+#endif
+#if LIBUNWINDTRAIL_IS(CPU_ARM)
+  test_without_tables();
+#endif
   return 0;
 }
