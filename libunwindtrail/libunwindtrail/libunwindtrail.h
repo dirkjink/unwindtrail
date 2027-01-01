@@ -206,8 +206,9 @@ LIBUNWINDTRAIL_EXPORT uintptr_t unwindtrail_get_ip_info(
 /// \par Original
 /// [_Unwind_GetCFA()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getcfa.html)
 /// \par Differences
-/// On Windows the result is the stack pointer, as in GCC for Windows, and not
-/// a CFA computed from DWARF data.
+/// On Windows and on 32-bit ARM the result is the stack pointer, and not a CFA
+/// computed from DWARF data. GCC for Windows does the same; for ARM, its
+/// original gives no valid value during a backtrace.
 LIBUNWINDTRAIL_EXPORT uintptr_t
 unwindtrail_get_cfa(const unwindtrail_context *context);
 
@@ -252,13 +253,16 @@ unwindtrail_get_gr(const unwindtrail_context *context, int reg);
 ///   format than the LSDA.
 /// - With MinGW the result is always 0: there, during a backtrace, the original
 ///   of GCC answers for the frame before this one.
+/// - On 32-bit ARM the result is always 0: the original gives an address for
+///   frames without such data as well.
 /// - The result is an integer, as in the LSB; GCC declares a `void *`.
 LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
 unwindtrail_get_language_specific_data(const unwindtrail_context *context);
 
 /// \brief Gives the start of the code region of a frame, as the unwind data
-/// describe it. A function can have several regions, and on macOS a region can
-/// cover several functions: the address need not be the start of the function.
+/// describe it. A function can have several regions, and on macOS and 32-bit
+/// ARM a region can cover several functions: the address need not be the start
+/// of the function.
 /// \param context the frame, or null
 /// \return the address; 0 if it is not available
 /// \par Original

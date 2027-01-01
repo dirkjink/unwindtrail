@@ -24,10 +24,14 @@
 // about comparing two enums. clang-tidy still takes them for int.
 // NOLINTBEGIN(readability-redundant-casting)
 static_assert((int)_URC_NO_REASON == (int)UNWINDTRAIL_NO_REASON &&
-                  (int)_URC_END_OF_STACK == (int)UNWINDTRAIL_END_OF_STACK &&
-                  (int)_URC_FATAL_PHASE1_ERROR ==
-                      (int)UNWINDTRAIL_FATAL_PHASE1_ERROR,
+                  (int)_URC_END_OF_STACK == (int)UNWINDTRAIL_END_OF_STACK,
               "Unexpected native unwind reason codes");
+#if !LIBUNWINDTRAIL_IS(CPU_ARM)
+// The ARM EHABI has only _URC_FAILURE.
+static_assert((int)_URC_FATAL_PHASE1_ERROR ==
+                  (int)UNWINDTRAIL_FATAL_PHASE1_ERROR,
+              "Unexpected native unwind reason codes");
+#endif
 // NOLINTEND(readability-redundant-casting)
 
 #if LIBUNWINDTRAIL_HAVE_LSDA
@@ -59,6 +63,35 @@ static uintptr_t region_start(struct _Unwind_Context *native,
 }
 #endif
 
+#if LIBUNWINDTRAIL_HAVE_CFA
+static uintptr_t frame_address(struct _Unwind_Context *native) {
+#  if LIBUNWINDTRAIL_IS(CPU_ARM)
+  // _Unwind_GetCFA() of GCC for ARM works only while an exception is thrown;
+  // during a backtrace it reads a variable that was never set. Elsewhere its
+  // answer is the stack pointer that the frame had at the call: register 13.
+  return (uintptr_t)_Unwind_GetGR(native, 13);
+#  else
+  return (uintptr_t)_Unwind_GetCFA(native);
+#  endif
+}
+#endif
+
+// Whether the unwinder ended the walk because the stack ended.
+static bool native_end(const unwindtrail_push_state *state,
+                       _Unwind_Reason_Code result) {
+#if LIBUNWINDTRAIL_IS(CPU_ARM)
+  // GCC for ARM has one result for the end of the stack, a function without
+  // unwind tables and a real error: _URC_FAILURE. The first two are the end
+  // on other processors as well. Only a walk without any frame is an error:
+  // then the caller of the library has no tables.
+  return result == _URC_END_OF_STACK ||
+         (result == _URC_FAILURE && state->delivered != 0);
+#else
+  (void)state;
+  return result == _URC_END_OF_STACK;
+#endif
+}
+
 static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
                                                 void *opaque) {
   unwindtrail_push_state *state = opaque;
@@ -84,7 +117,7 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
   if (state->skip == 0 &&
       unwindtrail_lookup_pc(frame.ip, !frame.ip_before_instruction, &lookup)) {
 #if LIBUNWINDTRAIL_HAVE_CFA
-    frame.sp = (uintptr_t)_Unwind_GetCFA(native);
+    frame.sp = frame_address(native);
 #endif
 #if LIBUNWINDTRAIL_HAVE_REGION_START
     frame.region_start = region_start(native, lookup);
@@ -123,7 +156,7 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
                                   .limit = UNWINDTRAIL_MAX_FRAMES}; \
   const _Unwind_Reason_Code native_result =                         \
       _Unwind_Backtrace(receive_native_frame, &state);              \
-  return unwindtrail_push_finish(&state, native_result == _URC_END_OF_STACK)
+  return unwindtrail_push_finish(&state, native_end(&state, native_result))
 
 __attribute__((noinline)) unwindtrail_reason_code
 unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {

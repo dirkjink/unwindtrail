@@ -10,6 +10,7 @@ tested only if the tests ran on it.
 | Linux arm64 | GCC 13, Clang 18 | CI | all tests passed |
 | Linux arm64 | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
 | Linux x86 (i386) | GCC 13 | manual | all tests passed, in the emulator QEMU and directly on an x86-64 kernel (`06092e8`, 2027-01-01) |
+| Linux ARM (armhf) | GCC 13, Clang 18 | manual | all tests passed in the emulator QEMU (`b615f67`, 2027-01-01) |
 | Linux riscv64, ppc64le | GCC 13 | CI | all tests passed in the emulator QEMU |
 | Linux riscv64, ppc64le | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
 | Android x86-64 | Clang 21 (NDK 30) | CI | all tests passed in the emulator of the Android SDK |
