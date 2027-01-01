@@ -38,9 +38,14 @@ jobs:
       matrix:
         include:
           - { name: FreeBSD, system: freebsd, version: '14.4', cc: cc, cxx: c++, install: pkg install -y cmake ninja }
+          # 32-bit programs on the 64-bit system. Only ./usr of the archive: its
+          # /etc/pam.d would lock out the action, which logs in without a password.
+          # Unpacked last: a second attempt could not overwrite the files.
+          - { name: FreeBSD i386, system: freebsd, version: '14.4', cc: cc -m32, cxx: c++ -m32, install: pkg install -y cmake ninja && fetch -qo /tmp/lib32.txz https://download.freebsd.org/releases/amd64/14.4-RELEASE/lib32.txz && tar -C / -xpf /tmp/lib32.txz ./usr }
           - { name: OpenBSD, system: openbsd, version: '8.0', cc: cc, cxx: c++, install: pkg_add cmake ninja }
           # The compilers of these two systems are too old for C23.
           - { name: NetBSD, system: netbsd, version: '11.1', cc: clang, cxx: clang++, install: pkgin -y install cmake ninja-build clang }
+          - { name: NetBSD i386, system: netbsd, version: '11.1', architecture: i386, cc: clang, cxx: clang++, install: pkgin -y install cmake ninja-build clang }
           # The image has OpenSSL 3.0, the packages need 3.5, and pkg does not
           # upgrade it on its own: cmake would not start.
           - { name: DragonFly BSD, system: dragonflybsd, version: '6.4.2', cc: gcc14, cxx: g++14, install: pkg upgrade -y && pkg install -y cmake ninja gcc14 }
@@ -62,6 +67,7 @@ jobs:
         with:
           operating_system: ${{ matrix.system }}
           version: ${{ matrix.version }}
+          architecture: ${{ matrix.architecture || 'x86-64' }}
           environment_variables: INSTALL CC CXX
           cpu_count: 4
           sync_files: runner-to-vm
@@ -75,7 +81,7 @@ jobs:
             if [ "$pause" = 0 ]; then exit 1; fi
             sleep "$pause"
           done
-          uname -a && cmake --version && "$CC" --version
+          uname -a && cmake --version && $CC --version
 
       - name: Configure, build and test
         run: .github/scripts/test-platform.sh

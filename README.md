@@ -27,9 +27,9 @@ compiler, and does not look up names or lines.
 | Linux | x86-64, x86 (32-bit, GCC only), arm64, riscv64, ppc64le | GCC, Clang, Intel icx (x86-64) | of the compiler |
 | Android | x86-64, arm64 | Clang of the NDK (r27 or newer) | of the compiler |
 | macOS | x86-64, arm64 | AppleClang, Clang | of the system |
-| FreeBSD, OpenBSD | x86-64, arm64 | GCC, Clang | of the compiler |
+| FreeBSD, OpenBSD | x86-64, arm64; FreeBSD also x86 (32-bit) | GCC, Clang | of the compiler |
 | Windows | x64 | MSVC 19.44 (Visual Studio 2022 17.14) or newer, clang-cl | `RtlVirtualUnwind2`, else `RtlVirtualUnwind` |
-| NetBSD, DragonFly BSD | x86-64; NetBSD also arm64 | GCC 13 or Clang 18, or newer | of the compiler |
+| NetBSD, DragonFly BSD | x86-64; NetBSD also x86 (32-bit) and arm64 | GCC 13 or Clang 18, or newer | of the compiler |
 | Windows | x64 | MinGW-w64 with GCC or Clang | of the compiler |
 | Windows | arm64 | MinGW-w64 with Clang | of the compiler |
 
@@ -141,8 +141,8 @@ A process should use one unwinder only; do not link a second one.
   early at code without unwind data.
 - Not safe in signal handlers, in a crash handler, under the loader lock or
   without memory. A damaged stack can still crash the unwinder.
-- No 32-bit processors except x86 on Linux, no big-endian POWER, and on
-  Windows for ARM only MinGW.
+- No 32-bit processors except x86 on Linux, FreeBSD and NetBSD, no big-endian
+  POWER, and on Windows for ARM only MinGW.
 
 ## Documentation
 
