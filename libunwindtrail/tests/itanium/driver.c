@@ -6,14 +6,12 @@
 #include <libunwindtrail/libunwindtrail.h>
 
 #include <itanium/fixture.h>
+#include <itanium/without_tables.h>
 #include <support/check.h>
 #include <support/itanium_system.h>
 
 #include <stddef.h>
 #include <stdint.h>
-#if LIBUNWINDTRAIL_IS(CPU_ARM)
-#  include <itanium/without_tables.h>
-#endif
 #if !LIBUNWINDTRAIL_IS(OS_WINDOWS) && !defined(TEST_WITHOUT_SIGNAL)
 #  define TEST_SIGNAL 1
 #  include <setjmp.h>
@@ -306,24 +304,38 @@ static void test_signal(void) {
 }
 #endif
 
-#if LIBUNWINDTRAIL_IS(CPU_ARM)
 static void test_without_tables(void) {
   trace r = {.stop_reason = UNWINDTRAIL_NORMAL_STOP};
-  CHECK(capture_without_tables(collect, &r) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  CHECK(r.count == 0);
+  const unwindtrail_reason_code result = capture_without_tables(collect, &r);
+  if (r.count == 0) {
+    CHECK(result == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+    return;
+  }
+  // The unwinder of GCC reports the function and ends there. Some compilers
+  // write tables in spite of the options; then the walk is a normal one.
+  CHECK(!LIBUNWINDTRAIL_IS(CPU_ARM));
+  // Only GCC for POWER tells such an end from that of the stack.
+  CHECK(result == UNWINDTRAIL_END_OF_STACK ||
+        (LIBUNWINDTRAIL_IS(CPU_PPC64LE) &&
+         result == UNWINDTRAIL_FATAL_PHASE1_ERROR));
+  if ((unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) &&
+      !unwindtrail_find_enclosing_function((void *)r.lookup[0])) {
+    CHECK(r.count == 1);
+    CHECK(r.region[0] == 0);
+  }
 }
-#endif
 
 int main(void) {
   // What is tested: backtraces with the real unwinder of the system: the
   //   first frame, results of the callback, recursion, a walk within a
   //   callback, several threads, a frame in a shared library, and a walk in
-  //   a signal handler. On 32-bit ARM also a caller without unwind tables.
+  //   a signal handler, and a caller without unwind tables.
   // Success criteria: the first frame is the caller of the library, each
   //   function appears where the test called it, and every query agrees with
   //   the capability bits. Only the address of the interrupted function is
   //   reported as one before the instruction, and its caller follows. A
-  //   caller without tables gives an error and no frame.
+  //   walk without any frame is an error, and a frame without tables has no
+  //   region.
   // Why it matters: unwinders differ between systems and compilers; only a
   //   real stack shows that the first frame and the optional queries are
   //   right. With a wrong mark on an interrupted address, a crash report names
@@ -337,8 +349,6 @@ int main(void) {
 #if defined(TEST_SIGNAL)
   test_signal();
 #endif
-#if LIBUNWINDTRAIL_IS(CPU_ARM)
   test_without_tables();
-#endif
   return 0;
 }

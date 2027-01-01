@@ -141,9 +141,11 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 /// \param user_data is passed to the callback unchanged
 /// \return the result with which the callback stopped the walk,
 ///   ::UNWINDTRAIL_END_OF_STACK at the end of the stack, or
-///   ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the walk failed, reached the limit
-///   of 4096 frames, or has no callback. The frames reported before an error
-///   are valid.
+///   ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the walk failed, reported no frame,
+///   reached the limit of 4096 frames, or has no callback. The frames reported
+///   before an error are valid. On Unix, ::UNWINDTRAIL_END_OF_STACK does not
+///   prove that the backtrace is complete: unwinders also report it at code
+///   without unwind data, and that of LLVM after an error.
 /// \par Original
 /// [_Unwind_Backtrace()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html)
 /// \par Differences
@@ -152,7 +154,9 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 ///   `_URC_FATAL_PHASE1_ERROR`, see unwindtrail_backtrace_gcc().
 /// - The walk ends with an error after 4096 frames; the original has no limit.
 /// - A frame with the address 0 ends the walk and is not reported. GCC can
-///   report one at the end of the stack.
+///   report one at the end of the stack. If it is an interrupted frame, as
+///   after a call through a null function pointer, the result is an error, as
+///   far as the unwinder tells the two apart.
 /// - Without a callback the result is an error; the original would call it.
 /// - On Windows the library walks the stack itself, with the unwind data of
 ///   Windows, and reports a damaged stack as an error.
@@ -275,6 +279,8 @@ unwindtrail_get_language_specific_data(const unwindtrail_context *context);
 ///   table of Windows that contains the call.
 /// - With MinGW the original of GCC answers, during a backtrace, for the frame
 ///   before this one; this function answers for the frame itself.
+/// - For a frame without unwind data the result is 0; the original of GCC gives
+///   the region of the frame before it.
 LIBUNWINDTRAIL_EXPORT uintptr_t
 unwindtrail_get_region_start(const unwindtrail_context *context);
 

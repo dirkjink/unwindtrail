@@ -45,7 +45,8 @@ a walk; the library cannot guarantee recovery from arbitrary corruption.
    which lookup does not subtract one. Older Windows cannot supply that
    flag via the legacy API, so those exceptional frames are best effort.
    Commit the updated cursor only after validation; zero IP is an end
-   marker and not delivered to the callback.
+   marker and not delivered to the callback. In a machine frame it is an
+   error: a call through a null function pointer.
 7. Snapshot nonvolatile integer registers, IP, cursor SP, region start and
    metadata image base. The callback may request an early stop under
    either callback-result convention; a hard frame limit prevents
@@ -88,6 +89,10 @@ that processor, which the library does not support.
    _Unwind_GetLanguageSpecificData answer for the frame before the current
    one during a backtrace. There the region comes from
    RtlLookupFunctionEntry, and the LSDA is reported as not available.
+   On Unix, _Unwind_GetRegionStart of GCC does the same for a frame without
+   unwind data. So a region that equals the one before is looked up again, and
+   is 0 if nothing is found. That needs the enclosing lookup: a cross build
+   without an emulator has it only if LIBUNWINDTRAIL_FIND_PC_MODE is set.
    32-bit ARM has unwind tables of its own (ARM EHABI). During a backtrace,
    _Unwind_GetCFA of GCC reads a variable that was never set there, so the
    stack pointer of the frame (register 13) is used. The LSDA is reported as
@@ -100,8 +105,12 @@ that processor, which the library does not support.
    simultaneous threads use only local state.
 5. Native provider errors lead to a fatal phase-1 result, unless an
    already recorded user stop or terminal marker takes precedence.
+   LLVM's unwinder reports an error as the end of the stack, and both do so at
+   code without unwind data. The backend cannot tell these apart, except for a
+   walk without any frame, which is an error. GCC for POWER has a result of its
+   own for code without unwind data (_URC_NORMAL_STOP); there it is an error.
    GCC for 32-bit ARM reports the end of the stack as _URC_FAILURE, like an
-   error; it counts as the end if at least one frame was delivered.
+   error, and that counts as the end.
    No further callbacks are delivered after stop. Return-IP adjustment
    is solely the consumer's responsibility.
 6. Optional enclosing lookup uses the calibrated exact-PC adjustment;

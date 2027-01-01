@@ -7,6 +7,7 @@
 #include <libunwindtrail/private/itanium_features.h>
 #include <libunwindtrail/private/walk.h>
 
+#include <stddef.h>
 #include <stdint.h>
 
 // The header of the compiler, not the adapter of this library: only programs
@@ -43,22 +44,46 @@ static uintptr_t native_handler_data(const void *opaque) {
 }
 #endif
 
+// The state of one walk.
+typedef struct itanium_walk {
+  unwindtrail_push_state push;
+  uintptr_t last_region;  // the answer of the unwinder for the last frame
+} itanium_walk;
+#if LIBUNWINDTRAIL_IS(CPU_PPC64LE)
+// At a frame without unwind data, GCC for POWER takes the argument of the
+// callback for a structure of glibc. If its third word equals the CFA of the
+// frame, GCC writes through its first. The policy, 0 or 1, never does.
+static_assert(offsetof(itanium_walk, push.policy) == 2 * sizeof(void *),
+              "GCC for POWER reads this word as a CFA");
+#endif
+
 #if LIBUNWINDTRAIL_HAVE_REGION_START
 // The region that contains lookup, an address in the code of the frame.
-static uintptr_t region_start(struct _Unwind_Context *native,
+static uintptr_t region_start(itanium_walk *walk,
+                              struct _Unwind_Context *native,
                               uintptr_t lookup) {
 #  if LIBUNWINDTRAIL_IS(ABI_MINGW)
   // During a backtrace, _Unwind_GetRegionStart() of GCC for MinGW answers for
   // the frame before this one: it still has the table entry with which it
   // found this frame. So ask Windows.
+  (void)walk;
   (void)native;
   DWORD64 base = 0;
   const RUNTIME_FUNCTION *entry =
       RtlLookupFunctionEntry(lookup, &base, nullptr);
   return entry ? (uintptr_t)(base + entry->BeginAddress) : 0;
 #  else
-  (void)lookup;
-  return (uintptr_t)_Unwind_GetRegionStart(native);
+  const uintptr_t start = (uintptr_t)_Unwind_GetRegionStart(native);
+  const bool repeated = start != 0 && start == walk->last_region;
+  walk->last_region = start;
+  // For a frame without unwind data, GCC still gives the region of the frame
+  // before it. The same region twice can also be recursion, so look it up.
+  if (repeated &&
+      (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) != 0 &&
+      !unwindtrail_find_enclosing_function((const void *)lookup)) {
+    return 0;
+  }
+  return start;
 #  endif
 }
 #endif
@@ -79,22 +104,25 @@ static uintptr_t frame_address(struct _Unwind_Context *native) {
 // Whether the unwinder ended the walk because the stack ended.
 static bool native_end(const unwindtrail_push_state *state,
                        _Unwind_Reason_Code result) {
+  // A walk without any frame is an error: the caller of the library exists, but
+  // has no unwind tables.
+  if (state->delivered == 0) {
+    return false;
+  }
 #if LIBUNWINDTRAIL_IS(CPU_ARM)
   // GCC for ARM has one result for the end of the stack, a function without
   // unwind tables and a real error: _URC_FAILURE. The first two are the end
-  // on other processors as well. Only a walk without any frame is an error:
-  // then the caller of the library has no tables.
-  return result == _URC_END_OF_STACK ||
-         (result == _URC_FAILURE && state->delivered != 0);
+  // on other processors as well.
+  return result == _URC_END_OF_STACK || result == _URC_FAILURE;
 #else
-  (void)state;
   return result == _URC_END_OF_STACK;
 #endif
 }
 
 static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
                                                 void *opaque) {
-  unwindtrail_push_state *state = opaque;
+  itanium_walk *walk = opaque;
+  unwindtrail_push_state *state = &walk->push;
   if (state->stopped) {
     return _URC_END_OF_STACK;
   }
@@ -120,7 +148,7 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
     frame.sp = frame_address(native);
 #endif
 #if LIBUNWINDTRAIL_HAVE_REGION_START
-    frame.region_start = region_start(native, lookup);
+    frame.region_start = region_start(walk, native, lookup);
 #endif
 #if LIBUNWINDTRAIL_HAVE_LSDA
     frame.handler_data = native_handler_data;
@@ -135,6 +163,13 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
 #endif
   }
 
+#if LIBUNWINDTRAIL_HAVE_REGION_START && !LIBUNWINDTRAIL_IS(ABI_MINGW)
+  if (state->skip != 0) {
+    // For region_start() of the next frame; this one always has tables.
+    walk->last_region = (uintptr_t)_Unwind_GetRegionStart(native);
+  }
+#endif
+
   // Remember the user result in our state. Some native unwinders convert
   // any callback stop into a fatal native return; never depend on that
   // return code to recover the user's reason.
@@ -145,18 +180,19 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
 // Invoke the native unwinder in EACH public entry (no helper frame and
 // no tail call). GCC/LLVM deliver their caller as the first callback.
 // Hide exactly that entry frame, leaving the public caller visible.
-#define LIBUNWINDTRAIL_BACKTRACE_BODY(selected_policy)              \
-  if (!callback) {                                                  \
-    return UNWINDTRAIL_FATAL_PHASE1_ERROR;                          \
-  }                                                                 \
-  unwindtrail_push_state state = {.callback = callback,             \
-                                  .data = user_data,                \
-                                  .policy = (selected_policy),      \
-                                  .skip = 1,                        \
-                                  .limit = UNWINDTRAIL_MAX_FRAMES}; \
-  const _Unwind_Reason_Code native_result =                         \
-      _Unwind_Backtrace(receive_native_frame, &state);              \
-  return unwindtrail_push_finish(&state, native_end(&state, native_result))
+#define LIBUNWINDTRAIL_BACKTRACE_BODY(selected_policy)             \
+  if (!callback) {                                                 \
+    return UNWINDTRAIL_FATAL_PHASE1_ERROR;                         \
+  }                                                                \
+  itanium_walk walk = {.push = {.callback = callback,              \
+                                .data = user_data,                 \
+                                .policy = (selected_policy),       \
+                                .skip = 1,                         \
+                                .limit = UNWINDTRAIL_MAX_FRAMES}}; \
+  const _Unwind_Reason_Code native_result =                        \
+      _Unwind_Backtrace(receive_native_frame, &walk);              \
+  return unwindtrail_push_finish(&walk.push,                       \
+                                 native_end(&walk.push, native_result))
 
 __attribute__((noinline)) unwindtrail_reason_code
 unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {
