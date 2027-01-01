@@ -1,7 +1,7 @@
 # Validation
 
-What was built and tested for version 0.4.0, and where. A platform counts as
-tested only if the tests ran on it.
+What was built and tested for version 0.4.0 and the changes since, and where. A
+platform counts as tested only if the tests ran on it.
 
 | Platform | Compiler | Test | Result |
 | --- | --- | --- | --- |
@@ -9,8 +9,10 @@ tested only if the tests ran on it.
 | Linux x86-64 | Intel icx 2026.3 | CI | all tests passed |
 | Linux arm64 | GCC 13, Clang 18 | CI | all tests passed |
 | Linux arm64 | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
-| Linux x86 (i386) | GCC 13 | manual | all tests passed, in the emulator QEMU and directly on an x86-64 kernel (`06092e8`, 2027-01-01) |
-| Linux ARM (armhf) | GCC 13, Clang 18 | manual | all tests passed in the emulator QEMU (`b615f67`, 2027-01-01) |
+| Linux x86 (i386) | GCC 13 | CI | all tests passed in the emulator QEMU |
+| Linux x86 (i386) | GCC 13 | manual | all tests passed, directly on an x86-64 kernel (`06092e8`, 2027-01-01) |
+| Linux ARM (armhf) | GCC 13 | CI | all tests passed in the emulator QEMU |
+| Linux ARM (armhf) | Clang 18 | manual | all tests passed in the emulator QEMU (`b615f67`, 2027-01-01) |
 | Linux riscv64, ppc64le | GCC 13 | CI | all tests passed in the emulator QEMU |
 | Linux riscv64, ppc64le | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
 | Android x86-64 | Clang 21 (NDK 30) | CI | all tests passed in the emulator of the Android SDK |
@@ -20,9 +22,9 @@ tested only if the tests ran on it.
 | FreeBSD 14.4, x86-64 | Clang 19 | CI | all tests passed |
 | OpenBSD 8.0, NetBSD 11.1, x86-64 | Clang 22 | CI | all tests passed |
 | DragonFly BSD 6.4.2, x86-64 | GCC 14 | CI | all tests passed |
-| FreeBSD 14.4, x86 (32-bit programs on x86-64) | Clang 19 | manual | all tests passed in a virtual machine (`f06ff2b`, 2027-01-01) |
+| FreeBSD 14.4, x86 (32-bit programs on x86-64) | Clang 19 | CI | all tests passed |
 | OpenBSD 8.0, x86 (i386) | Clang 22 | manual | all tests passed in an emulated machine (`f0eda1f`, 2027-01-01) |
-| NetBSD 11.1, x86 (i386) | Clang 22 | manual | all tests passed in a virtual machine (`f06ff2b`, 2027-01-01) |
+| NetBSD 11.1, x86 (i386) | Clang 22 | CI | all tests passed |
 | BSDs on arm64 | | | not built |
 | Windows x64 | MSVC 19.44 | CI | all tests passed |
 | Windows x64 | clang-cl 19 | CI | all tests passed |
@@ -30,11 +32,11 @@ tested only if the tests ran on it.
 | Windows x64 | MinGW-w64 with GCC 14, Clang 19 | manual | all tests passed in Wine (`73090ab`, 2027-01-01) |
 | Windows arm64 | MinGW-w64 with Clang 23 | CI | all tests passed |
 
-"CI" is the run of 2027-01-01 for commit `9a0cde8` of
-[pull request 5](https://github.com/dirkjink/unwindtrail/pull/5), in the workflows
-[Build](https://github.com/dirkjink/unwindtrail/actions/runs/53114109394),
-[BSD](https://github.com/dirkjink/unwindtrail/actions/runs/53114109410) and
-[Targets](https://github.com/dirkjink/unwindtrail/actions/runs/53114109393).
+"CI" is the run of 2027-01-01 for commit `331f9be` of
+[pull request 7](https://github.com/dirkjink/unwindtrail/pull/7), in the workflows
+[Build](https://github.com/dirkjink/unwindtrail/actions/runs/53187373330),
+[BSD](https://github.com/dirkjink/unwindtrail/actions/runs/53187373346) and
+[Targets](https://github.com/dirkjink/unwindtrail/actions/runs/53187373273).
 The current results are in the
 [Build](https://github.com/dirkjink/unwindtrail/actions/workflows/build.yml),
 [BSD](https://github.com/dirkjink/unwindtrail/actions/workflows/bsd.yml) and
