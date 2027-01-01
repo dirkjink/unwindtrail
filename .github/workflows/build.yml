@@ -755,6 +755,8 @@ jobs:
   # as passed when skipped; the discovery, the layout check, the formatting
   # and spelling check and the rationale check must still pass. "workspace"
   # also counts as passed when skipped because there is no nested workspace.
+  # If GitHub provides no runner for macOS, this check only warns: that says
+  # nothing about the code.
   build:
     name: Build
     if: always()
@@ -776,16 +778,40 @@ jobs:
       - test-rationale
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read # to list the jobs of this run
     steps:
       - name: Check results
         env:
           NEEDS: ${{ toJSON(needs) }}
           CODE: ${{ needs.changes.outputs.code }}
           NESTED: ${{ needs.discover.outputs.nested }}
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100
         run: |
           echo "code changed: ${CODE:-unknown}"
           echo "nested workspaces: ${NESTED:-unknown}"
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+
+          # "cancelled" is also the result of a job that exceeds its time
+          # limit, for example because a test hangs. Only a job that never got
+          # a runner has the runner ID 0; its result here is "abandoned" or
+          # "cancelled".
+          if jq -e '.macos.result | IN("cancelled", "abandoned")' <<<"$NEEDS" >/dev/null; then
+            jobs=$(gh api "$JOBS")
+            if jq -e '[.jobs[] | select(.name | startswith("macOS ("))]
+                      | length > 0
+                        and all(.[]; .conclusion == "success"
+                                     or (.conclusion == "cancelled"
+                                         and .runner_id == 0))' \
+                 <<<"$jobs" >/dev/null; then
+              message="macOS was not tested: GitHub provided no runner."
+              echo "::warning title=macOS not tested::$message"
+              echo "$message" >>"$GITHUB_STEP_SUMMARY"
+              NEEDS=$(jq 'del(.macos)' <<<"$NEEDS")
+            fi
+          fi
+
           jq -e --arg code "$CODE" --arg nested "$NESTED" 'to_entries
             | all(.[]; .value.result == "success"
                 or ($code == "false" and .value.result == "skipped"

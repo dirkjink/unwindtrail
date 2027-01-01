@@ -43,5 +43,8 @@ rules, each with an ID.
 | REL-7 | [actions/attest](https://github.com/actions/attest) signs the provenance, not the SLSA generator | The generator was archived in December 2026. The attestation gives SLSA build level 2; level 3 would need the build in a reusable workflow of its own. |
 | Making a release | A pushed tag starts the release workflow, which prepares a draft with all assets. In the template, publishing the release starts it | A release is never public without its assets. |
 
+The CI job for macOS does not make the check "Build" fail if GitHub
+provides no runner; the run then shows a warning.
+
 The rules themselves are not repeated here: `docs/spec/` and `docs/guide/` in
 comments and documents mean the pages of the template.
