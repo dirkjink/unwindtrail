@@ -1,0 +1,57 @@
+# Differences from `<unwind.h>`
+
+Programs written for `<unwind.h>` compile unchanged with the CMake target
+`unwindtrail::itanium`, as long as they only read the stack. In some points they
+behave differently. This page lists them, for the functions of both headers.
+
+"Windows" means MSVC and clang-cl. With MinGW the library uses the unwinder of
+the compiler, as on Unix. The originals are specified in the Linux Standard Base
+(LSB), to which the names link. What GCC and LLVM do beyond it was read in the
+source of GCC 14.2 ([unwind.inc](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libgcc/unwind.inc;hb=refs/tags/releases/gcc-14.2.0),
+[unwind-dw2.c](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libgcc/unwind-dw2.c;hb=refs/tags/releases/gcc-14.2.0),
+[unwind-seh.c](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libgcc/unwind-seh.c;hb=refs/tags/releases/gcc-14.2.0) for Windows)
+and LLVM 19.1.7 ([UnwindLevel1.c](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/libunwind/src/UnwindLevel1.c),
+[UnwindLevel1-gcc-ext.c](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/libunwind/src/UnwindLevel1-gcc-ext.c)).
+
+## The most important ones
+
+- A walk returns the result with which the callback stopped it. GCC returns
+  `_URC_FATAL_PHASE1_ERROR` instead.
+- A walk ends with an error after 4096 frames.
+- `_Unwind_GetGR` knows few registers, and gives 0 for all others.
+- `_Unwind_GetLanguageSpecificData` gives data in another format on Windows, and
+  0 with MinGW.
+
+## Function by function
+
+| Original | GCC and LLVM | This library |
+| --- | --- | --- |
+| [`_Unwind_Backtrace`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html): result of a callback that stops the walk | GCC: `_URC_FATAL_PHASE1_ERROR`; LLVM: that of the callback | that of the callback; `unwindtrail_backtrace_gcc()` behaves like GCC |
+| `_Unwind_Backtrace`: length | no limit | an error after 4096 frames |
+| `_Unwind_Backtrace`: end of the stack | GCC can report a last frame with the address 0 | such a frame is not reported |
+| `_Unwind_Backtrace`: no callback | is called, and crashes | an error |
+| [`_Unwind_GetIP`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getip.html) | | no difference |
+| [`_Unwind_GetIPInfo`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getipinfo.html) | GCC for Windows always sets the flag to 0 | on Windows, 1 for an interrupted frame if the system has `RtlVirtualUnwind2`, else 0; the pointer to the flag may be null |
+| [`_Unwind_GetCFA`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getcfa.html) | GCC: the CFA from DWARF data, on Windows the stack pointer; LLVM: the stack pointer | on Windows the stack pointer, elsewhere the answer of the unwinder |
+| [`_Unwind_GetGR`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getgr.html) | every register that was saved; for others the result is undefined, or the program ends | on Windows RBX, RBP, RSI, RDI, RSP, R12 to R15 and RIP; elsewhere RIP, only on x86-64; 0 for others |
+| [`_Unwind_GetLanguageSpecificData`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getlanguagespecificdata-1.html) | the LSDA; GCC for Windows answers for the frame before this one during a backtrace | on Windows the data of the exception handler, which is no LSDA; 0 with MinGW |
+| [`_Unwind_GetRegionStart`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getregionstart.html) | GCC for Windows answers for the frame before this one during a backtrace | the frame itself, on every system |
+| [`_Unwind_FindEnclosingFunction`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-findenclosingfunction.html) | GCC on Unix looks up the address minus 1; LLVM, and GCC for Windows, the address itself | the address itself |
+| [`_Unwind_GetTextRelBase`](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libgcc/unwind-seh.c;hb=refs/tags/releases/gcc-14.2.0#l164) (not in the LSB) | GCC: the text-relative base of DWARF, on Windows the base address of the module; LLVM ends the program | on Windows the base address of the module, elsewhere 0 |
+
+All functions that take a context accept null and then give 0.
+`unwindtrail_get_capabilities()` and `unwindtrail_try_get_gr()` have no original:
+the first tells which queries the unwinder answers, the second whether a
+register is available.
+
+## Behavior of GCC
+
+A program that expects `_URC_FATAL_PHASE1_ERROR` when its callback stops the walk
+defines `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` before it includes `<unwind.h>`. Then
+`_Unwind_GetLanguageSpecificData` also returns a pointer, as GCC declares it.
+On Windows, `_Unwind_GetTextRelBase` exists only in this mode.
+
+## What is missing
+
+Everything that throws, catches or continues exceptions, or that changes a
+context. The [ABI audit](abi-audit.md) lists those functions.

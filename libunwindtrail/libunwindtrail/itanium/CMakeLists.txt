@@ -11,5 +11,5 @@ target_sources(libunwindtrail
   PRIVATE FILE_SET private_generated TYPE HEADERS
     BASE_DIRS ${PROJECT_BINARY_DIR}
     FILES
-      ${PROJECT_BINARY_DIR}/libunwindtrail/private/unix_features.h)
+      ${PROJECT_BINARY_DIR}/libunwindtrail/private/itanium_features.h)
 libunwindtrail_add_unit_test(backtrace.test.c)

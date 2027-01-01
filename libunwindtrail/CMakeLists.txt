@@ -51,10 +51,13 @@ endif()
 # PRIVATE, not PUBLIC: the sources need C23, the public headers only C99 or
 # C++, so a program chooses its standard itself. MSVC has C23 only as
 # /std:clatest, which older versions of CMake do not know as c_std_23
-# (docs/decisions/0001-adopt-cmake-canonical.md).
+# (docs/decisions/0001-adopt-cmake-canonical.md). clang-cl ignores that option
+# for C and takes Clang's own.
 function(libunwindtrail_use_c23 target)
-  if(MSVC)
+  if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
     target_compile_options(${target} PRIVATE /std:clatest)
+  elseif(MSVC) # clang-cl
+    target_compile_options(${target} PRIVATE /clang:-std=c2x)
   else()
     target_compile_features(${target} PRIVATE c_std_23)
   endif()
@@ -62,16 +65,19 @@ endfunction()
 
 # --- Platform-specific implementation ---------------------------------------------
 # libunwindtrail/<platform>/ calls the unwinder of the platform and is added
-# below the library target (PLAT-1, PLAT-2). Each directory needs the headers
-# of its system, so STRINGS lists only what the target can build: "windows"
-# is no choice on Linux, and the other way round.
-if(WIN32)
+# below the library target (PLAT-1, PLAT-2):
+# - itanium: the <unwind.h> of GCC or Clang, on Unix systems and with MinGW;
+# - windows: the functions of Windows, for MSVC and clang-cl, which have no
+#   <unwind.h>.
+# So on Windows the compiler decides, not the system. Each directory needs
+# the headers of its target: STRINGS lists only what the target can build.
+if(WIN32 AND NOT MINGW)
   set(libunwindtrail_platforms windows)
 else()
-  set(libunwindtrail_platforms unix)
+  set(libunwindtrail_platforms itanium)
 endif()
 set(LIBUNWINDTRAIL_PLATFORM "auto" CACHE STRING
-  "Platform implementation: auto, or the directory of the target (unix, windows)")
+  "Platform implementation: auto, or the directory of the target (itanium, windows)")
 set_property(CACHE LIBUNWINDTRAIL_PLATFORM PROPERTY STRINGS auto ${libunwindtrail_platforms})
 if(LIBUNWINDTRAIL_PLATFORM STREQUAL "auto")
   set(libunwindtrail_platform ${libunwindtrail_platforms})
@@ -82,20 +88,24 @@ else()
                       "this target, not '${LIBUNWINDTRAIL_PLATFORM}'")
 endif()
 
-option(LIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL
-  "Unix: use none of the optional queries of the unwinder (to test the fallback)" OFF)
+option(LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL
+  "itanium: use none of the optional queries of the unwinder (to test the fallback)" OFF)
 option(LIBUNWINDTRAIL_REQUIRE_IP_INFO
-  "Unix: stop if the unwinder has no _Unwind_GetIPInfo()" OFF)
+  "itanium: stop if the unwinder has no _Unwind_GetIPInfo()" OFF)
 
 # --- What the target offers -------------------------------------------------------
 if(libunwindtrail_platform STREQUAL "windows")
-  if(NOT CMAKE_C_COMPILER_ID STREQUAL "MSVC" OR CMAKE_C_COMPILER_VERSION VERSION_LESS 19.44)
-    message(FATAL_ERROR "libunwindtrail: Windows needs MSVC 19.44 (Visual Studio 2022 17.14) or newer")
+  if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+    if(CMAKE_C_COMPILER_VERSION VERSION_LESS 19.44)
+      message(FATAL_ERROR "libunwindtrail: MSVC 19.44 (Visual Studio 2022 17.14) or newer is needed")
+    endif()
+  elseif(NOT (CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
+    message(FATAL_ERROR "libunwindtrail: Windows needs MSVC, clang-cl, or MinGW with GCC or Clang")
   endif()
   set(libunwindtrail_link_libraries kernel32)
 else()
-  if(NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
-    message(FATAL_ERROR "libunwindtrail: Unix systems need GCC or Clang with their unwinder")
+  if(NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang|IntelLLVM)$")
+    message(FATAL_ERROR "libunwindtrail: this target needs GCC, Clang or icx with their unwinder")
   endif()
   # Not a policy but a need of the code: a backtrace stops at the first
   # function without unwind tables.
@@ -110,9 +120,9 @@ else()
     endif()
     set(libunwindtrail_unwind_table_flag -funwind-tables)
   endif()
-  include(cmake/libunwindtrail-unix-unwinder.cmake)
-  libunwindtrail_find_unix_unwinder()
-  if(LIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL)
+  include(cmake/libunwindtrail-itanium-unwinder.cmake)
+  libunwindtrail_find_itanium_unwinder()
+  if(LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL)
     foreach(feature IN ITEMS IP_INFO CFA REGION_START LSDA FIND_ENCLOSING)
       set(LIBUNWINDTRAIL_HAVE_${feature} OFF)
     endforeach()
@@ -121,13 +131,13 @@ else()
   if(NOT LIBUNWINDTRAIL_HAVE_IP_INFO)
     if(LIBUNWINDTRAIL_REQUIRE_IP_INFO)
       message(FATAL_ERROR "libunwindtrail: the unwinder has no _Unwind_GetIPInfo()")
-    elseif(NOT LIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL)
+    elseif(NOT LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL)
       message(WARNING "libunwindtrail: the unwinder has no _Unwind_GetIPInfo(); "
                       "interrupted instructions are not recognized")
     endif()
   endif()
-  configure_file(libunwindtrail/private/unix_features.h.in
-    ${PROJECT_BINARY_DIR}/libunwindtrail/private/unix_features.h @ONLY)
+  configure_file(libunwindtrail/private/itanium_features.h.in
+    ${PROJECT_BINARY_DIR}/libunwindtrail/private/itanium_features.h @ONLY)
 endif()
 
 # --- Library target -----------------------------------------------------------
@@ -187,7 +197,12 @@ endif()
 # compiler.
 add_library(libunwindtrail-itanium INTERFACE)
 add_library(unwindtrail::itanium ALIAS libunwindtrail-itanium)
-set_target_properties(libunwindtrail-itanium PROPERTIES EXPORT_NAME itanium)
+# EXPORT_NO_SYSTEM: the directories of an imported target are system
+# directories by default, and clang-cl searches those (-imsvc) only after its
+# own headers, so it would find Clang's <unwind.h>.
+set_target_properties(libunwindtrail-itanium PROPERTIES
+  EXPORT_NAME      itanium
+  EXPORT_NO_SYSTEM ON)
 target_link_libraries(libunwindtrail-itanium INTERFACE libunwindtrail)
 target_sources(libunwindtrail-itanium
   INTERFACE FILE_SET compat TYPE HEADERS
@@ -314,6 +329,12 @@ if(libunwindtrail_unit_tests)
     set(libunwindtrail_expected_os OS_FREEBSD)
   elseif(CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")
     set(libunwindtrail_expected_os OS_OPENBSD)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "NetBSD")
+    set(libunwindtrail_expected_os OS_NETBSD)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "DragonFly")
+    set(libunwindtrail_expected_os OS_DRAGONFLY)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Android")
+    set(libunwindtrail_expected_os OS_ANDROID)
   else()
     set(libunwindtrail_expected_os UNSUPPORTED_OS)
   endif()
@@ -326,10 +347,18 @@ if(libunwindtrail_unit_tests)
   else()
     set(libunwindtrail_expected_compiler UNSUPPORTED_COMPILER)
   endif()
+  if(MINGW)
+    set(libunwindtrail_expected_abi ABI_MINGW)
+  elseif(WIN32)
+    set(libunwindtrail_expected_abi ABI_MSVC)
+  else()
+    set(libunwindtrail_expected_abi ABI_NONE)
+  endif()
   libunwindtrail_add_unit_test(libunwindtrail/details/platform_config.test.c)
   target_compile_definitions(libunwindtrail.details.platform_config.test PRIVATE
     LIBUNWINDTRAIL_TEST_EXPECTED_OS=${libunwindtrail_expected_os}
-    LIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${libunwindtrail_expected_compiler})
+    LIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${libunwindtrail_expected_compiler}
+    LIBUNWINDTRAIL_TEST_EXPECTED_ABI=${libunwindtrail_expected_abi})
 endif()
 if(libunwindtrail_unit_tests AND NOT MSVC)
   set(libunwindtrail_compile_check ${CMAKE_COMMAND}
@@ -344,7 +373,7 @@ if(libunwindtrail_unit_tests AND NOT MSVC)
   #   is false and the code silently takes the other branch (PLAT-5).
   add_test(NAME libunwindtrail.details.platform_config.unknown-flag
     COMMAND ${libunwindtrail_compile_check}
-      "-DOPTIONS=-DLIBUNWINDTRAIL_TEST_EXPECTED_OS=OS_LINUXX -DLIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${libunwindtrail_expected_compiler}"
+      "-DOPTIONS=-DLIBUNWINDTRAIL_TEST_EXPECTED_OS=OS_LINUXX -DLIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${libunwindtrail_expected_compiler} -DLIBUNWINDTRAIL_TEST_EXPECTED_ABI=${libunwindtrail_expected_abi}"
       -DSOURCE=${PROJECT_SOURCE_DIR}/libunwindtrail/details/platform_config.test.c
       "-DEXPECTED=missing binary operator|LIBUNWINDTRAIL_FLAG_OS_LINUXX"
       ${libunwindtrail_compile_check_script})
@@ -364,14 +393,15 @@ if(libunwindtrail_unit_tests AND NOT MSVC)
 
   # What is tested: the header on a target it does not know, simulated by
   #   removing the macros it recognizes an operating system by (__linux__,
-  #   __APPLE__, __FreeBSD__, __OpenBSD__, _WIN32), so that the test holds on each of them.
+  #   __APPLE__, __FreeBSD__, __OpenBSD__, __NetBSD__, __DragonFly__,
+  #   _WIN32), so that the test holds on each of them.
   # Success criteria: platform_config.test.c does not compile, with the
   #   header's own message "unsupported operating system".
   # Why it matters: a target the header does not know must stop the build,
   #   not leave every operating system flag undefined or false (PLAT-4).
   add_test(NAME libunwindtrail.details.platform_config.unsupported-os
     COMMAND ${libunwindtrail_compile_check}
-      "-DOPTIONS=-U__linux__ -U__APPLE__ -U__FreeBSD__ -U__OpenBSD__ -U_WIN32 -DLIBUNWINDTRAIL_TEST_EXPECTED_OS=${libunwindtrail_expected_os} -DLIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${libunwindtrail_expected_compiler}"
+      "-DOPTIONS=-U__linux__ -U__APPLE__ -U__FreeBSD__ -U__OpenBSD__ -U__NetBSD__ -U__DragonFly__ -U_WIN32 -DLIBUNWINDTRAIL_TEST_EXPECTED_OS=${libunwindtrail_expected_os} -DLIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${libunwindtrail_expected_compiler} -DLIBUNWINDTRAIL_TEST_EXPECTED_ABI=${libunwindtrail_expected_abi}"
       -DSOURCE=${PROJECT_SOURCE_DIR}/libunwindtrail/details/platform_config.test.c
       "-DEXPECTED=unsupported operating system"
       ${libunwindtrail_compile_check_script})
@@ -381,8 +411,9 @@ if(libunwindtrail_unit_tests AND NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "^(Cla
   #   processor it knows, and for some it does not, with Clang's --target
   #   (cmake/libunwindtrail-check-targets.cmake).
   # Success criteria: each known target compiles with the flags of its
-  #   operating system and compiler, checked by a static_assert; Android,
-  #   iOS, NetBSD, MinGW and 32-bit processors stop with the header's error.
+  #   operating system, compiler and ABI, checked by a static_assert;
+  #   iOS, Haiku, MSVC's ABI on ARM and 32-bit processors stop with the
+  #   header's error.
   # Why it matters: a pull request builds natively on a few of the targets
   #   only; this check names all of them, from the macros Clang predefines
   #   for them (PLAT-6).

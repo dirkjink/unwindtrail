@@ -13,8 +13,8 @@
 [![C](https://img.shields.io/badge/C-23-00599C?logo=c&logoColor=white)](https://en.cppreference.com/w/c/23)
 
 Backtraces of the current thread for C and C++, with the unwinder that the
-platform already has: that of the compiler on Linux, macOS, FreeBSD and
-OpenBSD, and that of Windows with MSVC. The library `libunwindtrail` has the
+platform already has: that of the compiler on Linux, Android, macOS, the BSDs
+and with MinGW, and that of Windows with MSVC and clang-cl. The library `libunwindtrail` has the
 same functions everywhere. With the CMake target `unwindtrail::itanium`,
 programs written for `<unwind.h>` compile unchanged, as long as they only
 read the stack.
@@ -24,10 +24,14 @@ compiler, and does not look up names or lines.
 
 | System | Processor | Compiler | Unwinder |
 | --- | --- | --- | --- |
-| Linux | x86-64, arm64 | GCC, Clang | of the compiler |
+| Linux | x86-64, arm64, riscv64, ppc64le | GCC, Clang, Intel icx (x86-64) | of the compiler |
+| Android | x86-64, arm64 | Clang of the NDK (r27 or newer) | of the compiler |
 | macOS | x86-64, arm64 | AppleClang, Clang | of the system |
 | FreeBSD, OpenBSD | x86-64, arm64 | GCC, Clang | of the compiler |
-| Windows | x64 | MSVC 19.44 (Visual Studio 2022 17.14) or newer | `RtlVirtualUnwind2`, else `RtlVirtualUnwind` |
+| Windows | x64 | MSVC 19.44 (Visual Studio 2022 17.14) or newer, clang-cl | `RtlVirtualUnwind2`, else `RtlVirtualUnwind` |
+| NetBSD, DragonFly BSD | x86-64; NetBSD also arm64 | GCC 13 or Clang 18, or newer | of the compiler |
+| Windows | x64 | MinGW-w64 with GCC or Clang | of the compiler |
+| Windows | arm64 | MinGW-w64 with Clang | of the compiler |
 
 What was tested, and where: [docs/validation.md](docs/validation.md).
 
@@ -57,16 +61,16 @@ A frame is valid only during the callback. The address is the return address;
 to look up the function or line, use the address minus 1, unless
 `unwindtrail_get_ip_info()` reports 1.
 
-| Function | `<unwind.h>` | Windows | Unix |
+| Function | `<unwind.h>` | MSVC, clang-cl | Unix, MinGW |
 | --- | --- | --- | --- |
 | `unwindtrail_backtrace` | `_Unwind_Backtrace` | yes | yes |
-| `unwindtrail_backtrace_gcc` | `_Unwind_Backtrace` as GCC on Windows | yes | yes |
+| `unwindtrail_backtrace_gcc` | `_Unwind_Backtrace` as in GCC | yes | yes |
 | `unwindtrail_get_ip` | `_Unwind_GetIP` | yes | yes |
 | `unwindtrail_get_ip_info` | `_Unwind_GetIPInfo` | flag only with `RtlVirtualUnwind2` | flag if the unwinder has it |
 | `unwindtrail_get_cfa` | `_Unwind_GetCFA` | stack pointer | if the unwinder has it |
 | `unwindtrail_get_gr`, `unwindtrail_try_get_gr` | `_Unwind_GetGR` | registers that can be recovered | only RIP, on x86-64 |
 | `unwindtrail_get_region_start` | `_Unwind_GetRegionStart` | yes | if the unwinder has it |
-| `unwindtrail_get_language_specific_data` | `_Unwind_GetLanguageSpecificData` | data of the handler, no LSDA | LSDA, if the unwinder has it |
+| `unwindtrail_get_language_specific_data` | `_Unwind_GetLanguageSpecificData` | data of the handler, no LSDA | LSDA, if the unwinder has it; not with MinGW |
 | `unwindtrail_find_enclosing_function` | `_Unwind_FindEnclosingFunction` | yes | if the unwinder has it |
 | `unwindtrail_get_text_rel_base` | `_Unwind_GetTextRelBase` (GCC mode) | base of the module | no |
 | `unwindtrail_get_capabilities` | | yes | yes |
@@ -74,6 +78,16 @@ to look up the function or line, use the address minus 1, unless
 What is not available gives 0 or null, and `unwindtrail_get_capabilities()`
 tells which queries the unwinder answers. All details:
 [API reference](https://dirkjink.github.io/unwindtrail/api/libunwindtrail/).
+
+The most important differences from `<unwind.h>` of GCC and LLVM:
+
+- A walk returns the result with which the callback stopped it; GCC returns
+  `_URC_FATAL_PHASE1_ERROR` instead. It ends with an error after 4096 frames.
+- `_Unwind_GetGR` knows few registers, and gives 0 for all others.
+- `_Unwind_GetLanguageSpecificData` gives data in another format with MSVC and
+  clang-cl, and 0 with MinGW.
+
+All of them: [docs/differences.md](docs/differences.md).
 
 ## Build
 
@@ -94,7 +108,11 @@ ctest --test-dir build/platform --output-on-failure
 cmake --install build/platform --prefix <prefix>
 ```
 
-`.github/scripts/test-platform.sh` runs every combination on a Unix system.
+`.github/scripts/test-platform.sh` runs every combination with GCC or Clang,
+on a Unix system or in a shell of MSYS2. A shared library built by GCC for
+MinGW needs `libgcc_s_seh-1.dll` at run time, like other programs of GCC.
+`.github/scripts/test-cross.sh` runs the tests for riscv64, ppc64le and Android
+in an emulator.
 With Visual Studio, choose the toolset and the configuration:
 
 ```powershell
@@ -103,14 +121,16 @@ cmake --build build/platform --config Release
 ctest --test-dir build/platform -C Release --output-on-failure
 ```
 
-Options for Unix systems:
+For clang-cl, the toolset is `-T ClangCL`.
+
+Options for Unix systems and MinGW:
 
 | Option | Meaning |
 | --- | --- |
-| `LIBUNWINDTRAIL_UNIX_LIBRARIES` | libraries of the unwinder: `AUTO` tries the default of the compiler, `gcc_s`, `unwind` and `c++abi`; `DEFAULT` only the first; or a list |
+| `LIBUNWINDTRAIL_ITANIUM_LIBRARIES` | libraries of the unwinder: `AUTO` tries the default of the compiler, `gcc_s`, `unwind` and `c++abi`; `DEFAULT` only the first; or a list |
 | `LIBUNWINDTRAIL_REQUIRE_IP_INFO` | stop if the unwinder has no `_Unwind_GetIPInfo()` |
 | `LIBUNWINDTRAIL_FIND_PC_MODE` | how the unwinder looks up a function: `AUTO` finds out by running a test, `EXACT`, `RETURN_ADDRESS`, `DISABLED`. A cross build cannot run the test and switches the query off, unless the mode is set |
-| `LIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL` | use none of the optional queries, to test the fallback |
+| `LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL` | use none of the optional queries, to test the fallback |
 
 A process should use one unwinder only; do not link a second one.
 
@@ -121,11 +141,13 @@ A process should use one unwinder only; do not link a second one.
   early at code without unwind data.
 - Not safe in signal handlers, in a crash handler, under the loader lock or
   without memory. A damaged stack can still crash the unwinder.
-- No 32-bit processors, no Windows on ARM.
+- No 32-bit processors, no big-endian POWER, and on Windows for ARM only
+  MinGW.
 
 ## Documentation
 
 - [Design](docs/design.md): how both backends work
+- [Differences from `<unwind.h>`](docs/differences.md), function by function
 - [Use by stacktrail](docs/stacktrail.md), with the [patch](docs/stacktrail-discovery.patch)
 - [ABI audit](docs/abi-audit.md), [validation](docs/validation.md), [changelog](CHANGELOG.md)
 - [Decision 0001](docs/decisions/0001-adopt-cmake-canonical.md): the project

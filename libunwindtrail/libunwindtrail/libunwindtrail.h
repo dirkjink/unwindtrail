@@ -6,6 +6,16 @@
 
 /// \file
 /// \brief Backtraces of the current thread, and what is known of each frame.
+///
+/// "Windows" in this file means MSVC and clang-cl; with MinGW the library uses
+/// the unwinder of the compiler, as on Unix.
+///
+/// Each function names its original in `<unwind.h>`, with a link to the Linux
+/// Standard Base (LSB), which specifies it, and the differences from it. All
+/// functions that take a context accept null, which the originals do not. All
+/// differences on one page:
+/// [Differences from
+/// unwind.h](https://dirkjink.github.io/unwindtrail/differences/).
 
 #include <libunwindtrail/export.h>
 
@@ -118,6 +128,8 @@ typedef enum unwindtrail_capability {
 
 /// \brief Tells which queries the unwinder of this system answers.
 /// \return a combination of the bits of ::unwindtrail_capability
+/// \par Original
+/// None: `<unwind.h>` has no such query.
 LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 
 /// \brief Walks the stack of the current thread. The first frame is the
@@ -129,15 +141,32 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 ///   ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the walk failed, reached the limit
 ///   of 4096 frames, or has no callback. The frames reported before an error
 ///   are valid.
+/// \par Original
+/// [_Unwind_Backtrace()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html)
+/// \par Differences
+/// - The result of a callback that stops the walk is returned on every system.
+///   The original does so in LLVM; in GCC it returns
+///   `_URC_FATAL_PHASE1_ERROR`, see unwindtrail_backtrace_gcc().
+/// - The walk ends with an error after 4096 frames; the original has no limit.
+/// - A frame with the address 0 ends the walk and is not reported. GCC can
+///   report one at the end of the stack.
+/// - Without a callback the result is an error; the original would call it.
+/// - On Windows the library walks the stack itself, with the unwind data of
+///   Windows, and reports a damaged stack as an error.
 LIBUNWINDTRAIL_EXPORT unwindtrail_reason_code
 unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data);
 
 /// \brief Like unwindtrail_backtrace(), but returns
 /// ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the callback stops the walk, as GCC
-/// does on Windows.
+/// does.
 /// \param callback receives each frame
 /// \param user_data is passed to the callback unchanged
 /// \return ::UNWINDTRAIL_END_OF_STACK or ::UNWINDTRAIL_FATAL_PHASE1_ERROR
+/// \par Original
+/// [_Unwind_Backtrace()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html)
+/// \par Differences
+/// Those of unwindtrail_backtrace(), except for the result of a callback that
+/// stops the walk: it is the one of GCC.
 LIBUNWINDTRAIL_EXPORT unwindtrail_reason_code
 unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data);
 
@@ -146,6 +175,10 @@ unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data);
 /// unwindtrail_get_ip_info() for the exception.
 /// \param context the frame, or null
 /// \return the address; 0 for null
+/// \par Original
+/// [_Unwind_GetIP()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getip.html)
+/// \par Differences
+/// None, apart from null.
 LIBUNWINDTRAIL_EXPORT uintptr_t
 unwindtrail_get_ip(const unwindtrail_context *context);
 
@@ -156,6 +189,13 @@ unwindtrail_get_ip(const unwindtrail_context *context);
 ///   looked up, and 0 if it is a return address or the unwinder cannot tell;
 ///   may be null
 /// \return the address; 0 for null
+/// \par Original
+/// [_Unwind_GetIPInfo()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getipinfo.html)
+/// \par Differences
+/// - `ip_before_instruction` may be null.
+/// - On Windows it is 1 for an interrupted frame if the system has
+///   `RtlVirtualUnwind2()` (::UNWINDTRAIL_CAP_IP_INFO), otherwise 0. The
+///   original of GCC for Windows always gives 0.
 LIBUNWINDTRAIL_EXPORT uintptr_t unwindtrail_get_ip_info(
     const unwindtrail_context *context, int *ip_before_instruction);
 
@@ -163,6 +203,11 @@ LIBUNWINDTRAIL_EXPORT uintptr_t unwindtrail_get_ip_info(
 /// stack pointer of the frame; on Unix it is not necessarily.
 /// \param context the frame, or null
 /// \return the address; 0 if it is not available
+/// \par Original
+/// [_Unwind_GetCFA()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getcfa.html)
+/// \par Differences
+/// On Windows the result is the stack pointer, as in GCC for Windows, and not
+/// a CFA computed from DWARF data.
 LIBUNWINDTRAIL_EXPORT uintptr_t
 unwindtrail_get_cfa(const unwindtrail_context *context);
 
@@ -172,6 +217,9 @@ unwindtrail_get_cfa(const unwindtrail_context *context);
 /// \param value receives the register, or 0 if it is not available; if null,
 ///   the function returns false
 /// \return whether the register is available
+/// \par Original
+/// None. It is unwindtrail_get_gr() with a result that tells whether the
+/// register is available.
 LIBUNWINDTRAIL_EXPORT bool unwindtrail_try_get_gr(
     const unwindtrail_context *context, int reg, uintptr_t *value);
 
@@ -180,17 +228,31 @@ LIBUNWINDTRAIL_EXPORT bool unwindtrail_try_get_gr(
 /// \param context the frame, or null
 /// \param reg a value of ::unwindtrail_x64_register
 /// \return the register; 0 if it is not available
+/// \par Original
+/// [_Unwind_GetGR()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getgr.html)
+/// \par Differences
+/// - Only registers of x86-64 that can be recovered reliably are available: on
+///   Windows RBX, RBP, RSI, RDI, RSP, R12 to R15 and RIP, elsewhere RIP.
+/// - Any other number gives 0. The original can end the program for a number
+///   that it does not know.
 LIBUNWINDTRAIL_EXPORT uintptr_t
 unwindtrail_get_gr(const unwindtrail_context *context, int reg);
 
 /// \brief Gives the address of the language-specific data of a frame.
 ///
-/// On Unix this is the data of the Itanium C++ ABI (LSDA). On Windows it is
-/// the data of the exception handler, in another format. The library neither
+/// On Unix this is the data of the Itanium C++ ABI (LSDA). The library neither
 /// reads the data nor calls a handler. The address is valid during the
 /// callback and while the module is loaded.
 /// \param context the frame, or null
 /// \return the address; 0 if there is none or it is not available
+/// \par Original
+/// [_Unwind_GetLanguageSpecificData()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getlanguagespecificdata-1.html)
+/// \par Differences
+/// - On Windows it is the data of the exception handler of Windows, in another
+///   format than the LSDA.
+/// - With MinGW the result is always 0: there, during a backtrace, the original
+///   of GCC answers for the frame before this one.
+/// - The result is an integer, as in the LSB; GCC declares a `void *`.
 LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
 unwindtrail_get_language_specific_data(const unwindtrail_context *context);
 
@@ -199,6 +261,13 @@ unwindtrail_get_language_specific_data(const unwindtrail_context *context);
 /// cover several functions: the address need not be the start of the function.
 /// \param context the frame, or null
 /// \return the address; 0 if it is not available
+/// \par Original
+/// [_Unwind_GetRegionStart()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getregionstart.html)
+/// \par Differences
+/// - On Windows, and with MinGW, it is the start of the entry in the function
+///   table of Windows that contains the call.
+/// - With MinGW the original of GCC answers, during a backtrace, for the frame
+///   before this one; this function answers for the frame itself.
 LIBUNWINDTRAIL_EXPORT uintptr_t
 unwindtrail_get_region_start(const unwindtrail_context *context);
 
@@ -206,12 +275,28 @@ unwindtrail_get_region_start(const unwindtrail_context *context);
 /// \param pc the address itself, not a return address
 /// \return the start of the region, on macOS not necessarily that of the
 /// function (see unwindtrail_get_region_start()); null if it is not known
+/// \par Original
+/// [_Unwind_FindEnclosingFunction()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-findenclosingfunction.html)
+/// \par Differences
+/// The address is always looked up itself. The original of GCC on Unix looks up
+/// the address minus 1, so there the first byte of a function does not belong
+/// to it.
 LIBUNWINDTRAIL_EXPORT void *unwindtrail_find_enclosing_function(void *pc);
 
 /// \brief Gives the base address of the module of a frame on Windows, as GCC
 /// does there. It is not the text-relative base of DWARF.
 /// \param context the frame, or null
-/// \return the address; 0 on Unix or if the frame has no unwind data
+/// \return the address; 0 on Unix, with MinGW, or if the frame has no unwind
+/// data
+/// \par Original
+/// [_Unwind_GetTextRelBase()](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libgcc/unwind-seh.c;hb=refs/tags/releases/gcc-14.2.0#l164)
+/// of GCC for Windows. It is an extension that neither the LSB nor the Itanium
+/// C++ ABI describes, so the link leads to the source.
+/// \par Differences
+/// - On Unix the result is always 0. There the original gives the text-relative
+///   base of DWARF (GCC), or ends the program (LLVM).
+/// - With MinGW the result is always 0 as well, although the original of GCC
+///   gives the base address of the module.
 LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
 unwindtrail_get_text_rel_base(const unwindtrail_context *context);
 

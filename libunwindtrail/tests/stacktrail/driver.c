@@ -9,7 +9,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#if LIBUNWINDTRAIL_IS(OS_WINDOWS)
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
 #  include <libunwindtrail/libunwindtrail.h>
 
 #  include <Windows.h>
@@ -18,7 +18,7 @@ static uintptr_t test_region(uintptr_t pc) {
   return (uintptr_t)unwindtrail_find_enclosing_function((void *)pc);
 }
 #else
-#  include <support/unix_regions.h>
+#  include <support/itanium_system.h>
 #  define TEST_NOINLINE __attribute__((noinline))
 #endif
 #include <limits.h>
@@ -54,7 +54,7 @@ typedef int (*call_fn)(bool, int, result *);
 
 TEST_NOINLINE
 int call_api(bool full, int skip, result *r) {
-#if LIBUNWINDTRAIL_IS(OS_WINDOWS)
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
   CONTEXT context;
   RtlCaptureContext(&context);
   r->inner = test_region((uintptr_t)context.Rip);
@@ -70,7 +70,7 @@ int call_api(bool full, int skip, result *r) {
 
 TEST_NOINLINE
 int call_outer(bool full, int skip, result *r) {
-#if LIBUNWINDTRAIL_IS(OS_WINDOWS)
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
   CONTEXT context;
   RtlCaptureContext(&context);
   r->outer = test_region((uintptr_t)context.Rip);

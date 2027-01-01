@@ -11,8 +11,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#if !LIBUNWINDTRAIL_IS(OS_WINDOWS) || !LIBUNWINDTRAIL_IS(CPU_X86_64)
-#  error "libunwindtrail: this directory is for Windows on x64"
+#if !(LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC) && \
+      LIBUNWINDTRAIL_IS(CPU_X86_64))
+#  error "libunwindtrail: this directory is for MSVC and clang-cl on x64"
 #endif
 _Static_assert(sizeof(uintptr_t) == 8, "x64 pointers required");
 

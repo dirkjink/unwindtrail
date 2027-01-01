@@ -14,7 +14,7 @@
 #         -P libunwindtrail-check-targets.cmake
 #
 # One line per target: <name>|<triple>|<options>|<expected>, where
-# <expected> is "<os flag> <compiler flag>" or "error: <regular expression>".
+# <expected> is "<os flag> <compiler flag> [<abi flag>]" or "error: <regular expression>".
 # A line whose options remove __clang__ simulates another compiler on that
 # target, from the macros Clang leaves: MSVC (_MSC_VER) and GCC (__GNUC__).
 cmake_minimum_required(VERSION 3.28...4.4)
@@ -22,20 +22,32 @@ cmake_minimum_required(VERSION 3.28...4.4)
 set(targets
   "linux|x86_64-linux-gnu||OS_LINUX COMPILER_CLANG"
   "linux-arm64|aarch64-linux-gnu||OS_LINUX COMPILER_CLANG"
+  "linux-riscv64|riscv64-linux-gnu||OS_LINUX COMPILER_CLANG"
+  "linux-ppc64le|powerpc64le-linux-gnu||OS_LINUX COMPILER_CLANG"
   "linux-gcc (simulated)|x86_64-linux-gnu|-U__clang__|OS_LINUX COMPILER_GCC"
   "macos|arm64-apple-macos13||OS_MACOS COMPILER_CLANG"
   "macos-intel|x86_64-apple-macos13||OS_MACOS COMPILER_CLANG"
   "freebsd|x86_64-unknown-freebsd14||OS_FREEBSD COMPILER_CLANG"
   "openbsd|x86_64-unknown-openbsd||OS_OPENBSD COMPILER_CLANG"
-  "windows-clang-cl|x86_64-pc-windows-msvc||OS_WINDOWS COMPILER_CLANG"
-  "windows-msvc (simulated)|x86_64-pc-windows-msvc|-U__clang__|OS_WINDOWS COMPILER_MSVC"
-  "windows-mingw|x86_64-w64-mingw32||error: unsupported operating system"
+  "netbsd|x86_64-unknown-netbsd||OS_NETBSD COMPILER_CLANG"
+  "dragonfly|x86_64-unknown-dragonfly||OS_DRAGONFLY COMPILER_CLANG"
+  "android|aarch64-linux-android24||OS_ANDROID COMPILER_CLANG"
+  "android-x86_64|x86_64-linux-android24||OS_ANDROID COMPILER_CLANG"
+  "windows-clang-cl|x86_64-pc-windows-msvc||OS_WINDOWS COMPILER_CLANG ABI_MSVC"
+  "windows-msvc (simulated)|x86_64-pc-windows-msvc|-U__clang__|OS_WINDOWS COMPILER_MSVC ABI_MSVC"
+  "windows-mingw-clang|x86_64-w64-mingw32||OS_WINDOWS COMPILER_CLANG ABI_MINGW"
+  "windows-mingw-gcc (simulated)|x86_64-w64-mingw32|-U__clang__|OS_WINDOWS COMPILER_GCC ABI_MINGW"
+  "windows-mingw-arm64|aarch64-w64-mingw32||OS_WINDOWS COMPILER_CLANG ABI_MINGW"
+  "windows-mingw-arm64ec|arm64ec-w64-mingw32||error: unsupported processor"
+  "windows-unknown-abi (simulated)|x86_64-w64-mingw32|-U__MINGW32__|error: unsupported compiler for Windows"
   "windows-arm64|aarch64-pc-windows-msvc||error: unsupported processor"
   "windows-arm64ec|arm64ec-pc-windows-msvc||error: unsupported processor"
   "linux-i386|i386-linux-gnu||error: unsupported processor"
   "linux-x32|x86_64-linux-gnux32||error: unsupported processor"
-  "netbsd|x86_64-unknown-netbsd||error: unsupported operating system"
-  "android|aarch64-linux-android||error: unsupported operating system"
+  "linux-riscv32|riscv32-linux-gnu||error: unsupported processor"
+  "linux-ppc64|powerpc64-linux-gnu||error: unsupported processor"
+  "android-arm|armv7a-linux-androideabi24||error: unsupported processor"
+  "haiku|x86_64-unknown-haiku||error: unsupported operating system"
   "ios|arm64-apple-ios17||error: unsupported operating system")
 
 set(failures "")
@@ -54,7 +66,13 @@ foreach(line IN LISTS targets)
     separate_arguments(flags UNIX_COMMAND "${expected}")
     list(GET flags 0 os)
     list(GET flags 1 compiler)
-    set(flags "-DLIBUNWINDTRAIL_TEST_EXPECTED_OS=${os}" "-DLIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${compiler}")
+    set(abi ABI_NONE) # not Windows
+    list(LENGTH flags count)
+    if(count EQUAL 3)
+      list(GET flags 2 abi)
+    endif()
+    set(flags "-DLIBUNWINDTRAIL_TEST_EXPECTED_OS=${os}" "-DLIBUNWINDTRAIL_TEST_EXPECTED_COMPILER=${compiler}"
+        "-DLIBUNWINDTRAIL_TEST_EXPECTED_ABI=${abi}")
   endif()
   execute_process(
     COMMAND "${COMPILER}" "--target=${triple}" -std=c2x -fsyntax-only "-I${INCLUDE_DIR}"

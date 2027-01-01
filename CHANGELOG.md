@@ -19,10 +19,19 @@ these names are not:
 | CMake options `UNWINDTRAIL_*` | `LIBUNWINDTRAIL_*` |
 
 - New: `<libunwindtrail/version.h>`, the API reference, a fuzz target for the
-  core, a unit test for the Unix backend, and a check of the supported
+  core, a unit test for the backend on Unix, and a check of the supported
   targets with Clang.
 - Fixed: a test did not compile on macOS, FreeBSD and OpenBSD, and another one
   expected of macOS that every function has a code region of its own.
+- New on Windows: MinGW with GCC or Clang, and clang-cl. MinGW uses the
+  unwinder of the compiler, so the compiler and not the system chooses the
+  backend (`itanium/` or `windows/`).
+- The API reference names the original in `<unwind.h>` of each function, with a
+  link to its documentation, and the differences from it. The new page
+  "Differences from `<unwind.h>`" has them all.
+- New: Android, NetBSD, DragonFly BSD, Linux on riscv64 and ppc64le, Windows on
+  ARM with MinGW and Clang, and Intel's compiler icx on Linux.
+- The options `UNWINDTRAIL_UNIX_*` are called `LIBUNWINDTRAIL_ITANIUM_*`.
 - Debug builds of the library have the suffix `d`; the soname is
   `libunwindtrail.so.0.4`.
 - CMake 3.28 or newer is required.

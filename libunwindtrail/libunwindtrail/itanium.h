@@ -8,13 +8,21 @@
 /// \brief The read-only part of `<unwind.h>` of GCC and LLVM, as macros for
 /// the functions of libunwindtrail.
 ///
+/// The name stands for the
+/// [Itanium C++ ABI](https://itanium-cxx-abi.github.io/cxx-abi/abi-eh.html),
+/// which describes the core of `<unwind.h>`, not for the processor Itanium.
+///
 /// For programs written for `<unwind.h>`: the CMake target
 /// `unwindtrail::itanium` makes `#include <unwind.h>` find this header. The
 /// library defines no function with a reserved name. Do not include the
 /// header together with the compiler's own `<unwind.h>`.
 ///
+/// Such programs compile unchanged, but some functions behave differently:
+/// [Differences from
+/// unwind.h](https://dirkjink.github.io/unwindtrail/differences/).
+///
 /// Define `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` before the first include for the
-/// conventions of GCC on Windows: a callback that stops the walk gives
+/// conventions of GCC: a callback that stops the walk gives
 /// `_URC_FATAL_PHASE1_ERROR`, and `_Unwind_GetLanguageSpecificData()` returns
 /// a pointer.
 
@@ -44,8 +52,9 @@
 #if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
 #  define _Unwind_Backtrace unwindtrail_backtrace_gcc
 /* GCC's SEH backend supplies an image base and no data-relative base.
- * These Windows-only extensions are intentionally not emulated on Unix. */
-#  if LIBUNWINDTRAIL_IS(OS_WINDOWS)
+ * Only the library's own backend for Windows offers these extensions; they
+ * are intentionally not emulated on top of an <unwind.h>. */
+#  if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
 static inline _Unwind_Ptr unwindtrail_itanium_text_base(
     unwindtrail_context *context) {
   return unwindtrail_get_text_rel_base(context);

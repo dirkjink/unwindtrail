@@ -6,27 +6,36 @@ tested only if the tests ran on it.
 | Platform | Compiler | Result |
 | --- | --- | --- |
 | Linux x86-64 | GCC 13, GCC 14, Clang 20 | all tests passed (2026-12-31, on a local machine) |
-| Linux arm64 | | not built |
-| macOS arm64, x86-64 | AppleClang | not built yet; job "macOS" of the Build workflow |
-| FreeBSD, OpenBSD, x86-64 | Clang | not built yet; workflow "BSD" |
-| FreeBSD, OpenBSD, arm64 | | not built |
-| Windows x64 | MSVC 19.44 | not built yet; job "Windows" of the Build workflow |
+| Linux arm64 | GCC 14 | all tests passed in the emulator QEMU; on hardware not run yet, job "Linux arm64" |
+| Linux riscv64, ppc64le | GCC 14 | all tests passed in the emulator QEMU |
+| Linux x86-64 | Intel icx 2026.3 | all tests passed (on a local machine) |
+| Android x86-64 | Clang 19 (NDK r28c) | all tests passed with the C library and linker of Android on a Linux kernel; in the emulator not run yet, workflow "Targets" |
+| Android arm64 | Clang 19 (NDK r28c) | built, tests not run |
+| macOS arm64, x86-64 | AppleClang | all tests passed in CI before the change below |
+| FreeBSD 14.4, OpenBSD 8.0, x86-64 | Clang | all tests passed in CI before the change below |
+| NetBSD 11.1, DragonFly BSD 6.4.2, x86-64 | | not built yet, workflow "BSD" |
+| BSDs on arm64 | | not built |
+| Windows x64 | MSVC 19.44 | all tests passed in CI before the change below |
+| Windows x64 | MinGW-w64 with GCC 14, Clang 19, Clang 23 (LLVM's unwinder) | all tests passed in Wine; on Windows not run yet, job "MinGW" |
+| Windows arm64 | MinGW-w64 with Clang 23 | built, tests not run yet, job "MinGW" |
+| Windows x64 | clang-cl | not built yet, job "Windows" |
 
-"Not built yet" means that a workflow exists, but had not run for this
-version when this page was written. The current results are in the
-[Build](https://github.com/dirkjink/unwindtrail/actions/workflows/build.yml) and
-[BSD](https://github.com/dirkjink/unwindtrail/actions/workflows/bsd.yml)
-workflows.
+"CI" is the [run for pull request 1](https://github.com/dirkjink/unwindtrail/actions/runs/53052074978)
+of 2026-12-31 and the workflow
+[BSD](https://github.com/dirkjink/unwindtrail/actions/workflows/bsd.yml) for the
+same commit. After it, the backend for `<unwind.h>` moved from `unix/` to
+`itanium/`, and the other targets were added. The current results are in the
+[Build](https://github.com/dirkjink/unwindtrail/actions/workflows/build.yml)
+workflow.
 
-The [run for 0.3.0](https://github.com/dirkjink/unwindtrail/actions/runs/53042429397)
-passed on Windows. [On macOS, FreeBSD and OpenBSD](https://github.com/dirkjink/unwindtrail/actions/runs/53042429329)
-a test did not compile, because its variable `index` clashed with a function
-of the system. This is fixed in 0.4.0, but the tests have not run there since.
+For clang-cl there is only indirect evidence: the code in `windows/` and its
+tests, compiled by Clang for MinGW with the check of the ABI bypassed, passed
+in Wine.
 
 ## On Linux
 
 - Debug and Release, static and shared, in the build tree and against the
-  installation; and once with `LIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL`, so that
+  installation; and once with `LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL`, so that
   only `_Unwind_Backtrace()` and `_Unwind_GetIP()` are used.
 - AddressSanitizer and UndefinedBehaviorSanitizer (preset `asan`).
 - The fuzz target `libunwindtrail.walk.fuzz`: 30 seconds with libFuzzer, about

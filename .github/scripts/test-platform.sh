@@ -3,9 +3,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Builds and tests the workspace natively on a Unix system without vcpkg and
-# presets, for the platforms on which the presets are not used (macOS,
-# FreeBSD, OpenBSD): Debug and Release, static and shared, each with the
+# Builds and tests the workspace natively with GCC or Clang, without vcpkg and
+# presets, for the platforms on which the presets are not used (Linux on
+# arm64, macOS, the BSDs, MinGW in a shell of MSYS2, Linux with icx): Debug and Release, static and shared, each with the
 # functional tests against the installation, and once without the optional
 # queries of the unwinder. POSIX sh: the BSDs have no bash.
 #
@@ -14,6 +14,8 @@
 set -eu
 
 root=build/platform
+# CMake for Windows does not know the paths of the shell of MSYS2.
+if command -v cygpath >/dev/null; then base=$(cygpath -m "$PWD"); else base=$PWD; fi
 flags='-Wall -Wextra -Wpedantic -Wconversion -Wdate-time -Wvla'
 
 run() {
@@ -32,10 +34,10 @@ for config in Debug Release; do
     run "$tree" "-DCMAKE_BUILD_TYPE=$config" "-DBUILD_SHARED_LIBS=$shared"
     cmake --install "$tree" --prefix "$tree-install"
     cmake -S libunwindtrail/tests -B "$tree-tests" -G Ninja \
-      "-DCMAKE_BUILD_TYPE=$config" "-DCMAKE_PREFIX_PATH=$PWD/$tree-install"
+      "-DCMAKE_BUILD_TYPE=$config" "-DCMAKE_PREFIX_PATH=$base/$tree-install"
     cmake --build "$tree-tests"
     ctest --test-dir "$tree-tests" --output-on-failure --no-tests=error -j4
   done
 done
-run "$root/no-optional" -DCMAKE_BUILD_TYPE=Debug -DLIBUNWINDTRAIL_UNIX_DISABLE_OPTIONAL=ON
+run "$root/no-optional" -DCMAKE_BUILD_TYPE=Debug -DLIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL=ON
 echo "platform: ok"

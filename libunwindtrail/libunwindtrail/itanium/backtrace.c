@@ -4,7 +4,7 @@
 
 #include <libunwindtrail/details/platform_config.h>
 #include <libunwindtrail/libunwindtrail.h>
-#include <libunwindtrail/private/unix_features.h>
+#include <libunwindtrail/private/itanium_features.h>
 #include <libunwindtrail/private/walk.h>
 
 #include <stdint.h>
@@ -12,6 +12,13 @@
 /* This is the actual compiler/runtime header, NOT the project shim.
  * The compat include path belongs exclusively to consumer targets. */
 #include <unwind.h>
+
+#if LIBUNWINDTRAIL_IS(OS_WINDOWS) && !LIBUNWINDTRAIL_IS(ABI_MINGW)
+#  error "libunwindtrail: on Windows, this directory is for MinGW"
+#endif
+#if LIBUNWINDTRAIL_IS(ABI_MINGW)
+#  include <windows.h>
+#endif
 
 // In C23 enumerators have the type of their enum: without the casts GCC warns
 // about comparing two enums. clang-tidy still takes them for int.
@@ -29,6 +36,26 @@ static unwindtrail_ptr native_handler_data(const void *opaque) {
    * only inside this callback, including during a nested capture. */
   return (unwindtrail_ptr)_Unwind_GetLanguageSpecificData(
       (struct _Unwind_Context *)opaque);
+}
+#endif
+
+#if LIBUNWINDTRAIL_HAVE_REGION_START
+// The region that contains lookup, an address in the code of the frame.
+static uintptr_t region_start(struct _Unwind_Context *native,
+                              uintptr_t lookup) {
+#  if LIBUNWINDTRAIL_IS(ABI_MINGW)
+  // During a backtrace, _Unwind_GetRegionStart() of GCC for MinGW answers for
+  // the frame before this one: it still has the table entry with which it
+  // found this frame. So ask Windows.
+  (void)native;
+  DWORD64 base = 0;
+  const RUNTIME_FUNCTION *entry =
+      RtlLookupFunctionEntry(lookup, &base, nullptr);
+  return entry ? (uintptr_t)(base + entry->BeginAddress) : 0;
+#  else
+  (void)lookup;
+  return (uintptr_t)_Unwind_GetRegionStart(native);
+#  endif
 }
 #endif
 
@@ -60,7 +87,7 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
     frame.sp = (uintptr_t)_Unwind_GetCFA(native);
 #endif
 #if LIBUNWINDTRAIL_HAVE_REGION_START
-    frame.region_start = (uintptr_t)_Unwind_GetRegionStart(native);
+    frame.region_start = region_start(native, lookup);
 #endif
 #if LIBUNWINDTRAIL_HAVE_LSDA
     frame.handler_data = native_handler_data;

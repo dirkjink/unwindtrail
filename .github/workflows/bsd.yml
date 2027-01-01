@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Builds the workspace on FreeBSD and OpenBSD and runs its tests
+# Builds the workspace on the BSDs and runs its tests
 # (.github/scripts/test-platform.sh). GitHub has no runners for them, so each
 # job starts a virtual machine. A workflow of its own, and not part of the
 # required check "Build": the images and packages come from other projects,
@@ -37,10 +37,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: FreeBSD, system: freebsd, version: '14.4', install: pkg install -y cmake ninja }
-          - { name: OpenBSD, system: openbsd, version: '8.0', install: pkg_add cmake ninja }
+          - { name: FreeBSD, system: freebsd, version: '14.4', cc: cc, cxx: c++, install: pkg install -y cmake ninja }
+          - { name: OpenBSD, system: openbsd, version: '8.0', cc: cc, cxx: c++, install: pkg_add cmake ninja }
+          # The compilers of these two systems are too old for C23.
+          - { name: NetBSD, system: netbsd, version: '11.1', cc: clang, cxx: clang++, install: pkgin -y install cmake ninja-build clang }
+          # The image has OpenSSL 3.0, the packages need 3.5, and pkg does not
+          # upgrade it on its own: cmake would not start.
+          - { name: DragonFly BSD, system: dragonflybsd, version: '6.4.2', cc: gcc14, cxx: g++14, install: pkg upgrade -y && pkg install -y cmake ninja gcc14 }
     env:
       INSTALL: ${{ matrix.install }}
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
     defaults:
       run:
         shell: cpa.sh {0} --sync-files none
@@ -55,7 +62,7 @@ jobs:
         with:
           operating_system: ${{ matrix.system }}
           version: ${{ matrix.version }}
-          environment_variables: INSTALL
+          environment_variables: INSTALL CC CXX
           cpu_count: 4
           sync_files: runner-to-vm
 
@@ -68,7 +75,7 @@ jobs:
             if [ "$pause" = 0 ]; then exit 1; fi
             sleep "$pause"
           done
-          uname -a && cmake --version && cc --version
+          uname -a && cmake --version && "$CC" --version
 
       - name: Configure, build and test
         run: .github/scripts/test-platform.sh

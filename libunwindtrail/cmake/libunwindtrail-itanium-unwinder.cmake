@@ -9,22 +9,22 @@ include(CheckCCompilerFlag)
 include(CheckCSourceRuns)
 include(CMakePushCheckState)
 
-set(LIBUNWINDTRAIL_UNIX_LIBRARIES "AUTO" CACHE STRING
+set(LIBUNWINDTRAIL_ITANIUM_LIBRARIES "AUTO" CACHE STRING
     "Native unwind link libraries: AUTO, DEFAULT (compiler driver), or explicit semicolon-separated list")
 
 set(LIBUNWINDTRAIL_FIND_PC_MODE "AUTO" CACHE STRING
     "Function lookup: AUTO calibrates native provider; EXACT, RETURN_ADDRESS, or DISABLED")
 set_property(CACHE LIBUNWINDTRAIL_FIND_PC_MODE PROPERTY STRINGS AUTO EXACT RETURN_ADDRESS DISABLED)
 
-function(libunwindtrail_find_unix_unwinder)
+function(libunwindtrail_find_itanium_unwinder)
     cmake_push_check_state(RESET)
     set(CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
     # Probe in the same language dialect as the production Unix target.
     # A missing declaration must not quietly pass an executable link check.
     set(CMAKE_REQUIRED_FLAGS "-Werror=implicit-function-declaration -Werror ${CMAKE_C23_STANDARD_COMPILE_OPTION} ${libunwindtrail_unwind_table_flag}")
-    if(LIBUNWINDTRAIL_UNIX_LIBRARIES STREQUAL "AUTO")
+    if(LIBUNWINDTRAIL_ITANIUM_LIBRARIES STREQUAL "AUTO")
         set(keys driver gcc_s unwind cxxabi cxxabi_pthread)
-    elseif(LIBUNWINDTRAIL_UNIX_LIBRARIES STREQUAL "DEFAULT")
+    elseif(LIBUNWINDTRAIL_ITANIUM_LIBRARIES STREQUAL "DEFAULT")
         set(keys driver)
     else()
         set(keys custom)
@@ -34,7 +34,7 @@ function(libunwindtrail_find_unix_unwinder)
     set(libs_unwind unwind)
     set(libs_cxxabi c++abi)
     set(libs_cxxabi_pthread c++abi pthread)
-    set(libs_custom "${LIBUNWINDTRAIL_UNIX_LIBRARIES}")
+    set(libs_custom "${LIBUNWINDTRAIL_ITANIUM_LIBRARIES}")
     set(found OFF)
     foreach(key IN LISTS keys)
         set(CMAKE_REQUIRED_LIBRARIES "${libs_${key}}")
@@ -60,7 +60,7 @@ function(libunwindtrail_find_unix_unwinder)
         endif()
     endforeach()
     if(NOT found)
-        message(FATAL_ERROR "No native <unwind.h> + _Unwind_Backtrace/_Unwind_GetIP executable link succeeded. Install the system compiler's unwind development/runtime package or set LIBUNWINDTRAIL_UNIX_LIBRARIES explicitly.")
+        message(FATAL_ERROR "No native <unwind.h> + _Unwind_Backtrace/_Unwind_GetIP executable link succeeded. Install the system compiler's unwind development/runtime package or set LIBUNWINDTRAIL_ITANIUM_LIBRARIES explicitly.")
     endif()
 
     # Each expression is checked using the selected runtime, not a
@@ -84,6 +84,13 @@ function(libunwindtrail_find_unix_unwinder)
         " "${probe}")
         set(LIBUNWINDTRAIL_HAVE_${feature} "${${probe}}")
     endforeach()
+
+    # GCC for MinGW has the function, but during a backtrace it answers for the
+    # frame before the current one. No data is better than that of another
+    # function. (The region has the same flaw; backtrace.c asks Windows.)
+    if(MINGW)
+        set(LIBUNWINDTRAIL_HAVE_LSDA OFF)
+    endif()
 
     # GCC's _Unwind_FindEnclosingFunction treats its input as a return
     # address (pc-1); other implementations can use exact addresses.
