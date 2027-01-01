@@ -106,14 +106,19 @@ static void test_basic(void) {
     // A region contains the frame's code, so it starts at or before it.
     CHECK(r.region[0] != 0 && r.region[0] <= r.lookup[0]);
     CHECK(r.region[1] != 0 && r.region[1] <= r.lookup[1]);
-#if !LIBUNWINDTRAIL_IS(OS_MACOS)
-    // Apple's linker merges neighboring functions with equal unwind data into
-    // one region, which then starts at the first of them.
+#if !LIBUNWINDTRAIL_IS(OS_MACOS) && !LIBUNWINDTRAIL_IS(CPU_ARM)
+    // Apple's linker, and every linker for ARM, merges neighboring functions
+    // with equal unwind data into one region, which then starts at the first
+    // of them.
     CHECK(r.region[0] == a && r.region[1] == b);
 #endif
   }
   if (caps & UNWINDTRAIL_CAP_CFA) {
     CHECK(r.cfa[0] != 0 && r.cfa[1] != 0);
+    // The stack grows down, and the two frames are neighbors: the caller's
+    // address is higher, but not by much. An unwinder that does not keep the
+    // address up to date gives the same one for both.
+    CHECK(r.cfa[1] > r.cfa[0] && r.cfa[1] - r.cfa[0] < 0x10000);
   }
 
   r = (trace){

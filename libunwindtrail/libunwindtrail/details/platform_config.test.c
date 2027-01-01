@@ -34,12 +34,12 @@ enum { EXPECTED_ABI_IS_SET = 1 };
 enum { EXPECTED_ABI_IS_SET = 0 };
 #endif
 
-#if LIBUNWINDTRAIL_IS(COMPILER_CLANG) + LIBUNWINDTRAIL_IS(COMPILER_GCC) +   \
-            LIBUNWINDTRAIL_IS(COMPILER_MSVC) ==                             \
-        1 &&                                                                \
-    LIBUNWINDTRAIL_IS(CPU_X86_64) + LIBUNWINDTRAIL_IS(CPU_X86) +            \
-            LIBUNWINDTRAIL_IS(CPU_ARM64) + LIBUNWINDTRAIL_IS(CPU_RISCV64) + \
-            LIBUNWINDTRAIL_IS(CPU_PPC64LE) ==                               \
+#if LIBUNWINDTRAIL_IS(COMPILER_CLANG) + LIBUNWINDTRAIL_IS(COMPILER_GCC) +      \
+            LIBUNWINDTRAIL_IS(COMPILER_MSVC) ==                                \
+        1 &&                                                                   \
+    LIBUNWINDTRAIL_IS(CPU_X86_64) + LIBUNWINDTRAIL_IS(CPU_X86) +               \
+            LIBUNWINDTRAIL_IS(CPU_ARM64) + LIBUNWINDTRAIL_IS(CPU_ARM) +        \
+            LIBUNWINDTRAIL_IS(CPU_RISCV64) + LIBUNWINDTRAIL_IS(CPU_PPC64LE) == \
         1
 enum { ONE_OF_EACH_GROUP = 1 };
 #else

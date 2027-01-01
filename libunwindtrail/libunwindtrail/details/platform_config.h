@@ -124,6 +124,8 @@
 // pointers (x32, ILP32) are not supported.
 // - x86 (32 bits): only on Linux, FreeBSD and NetBSD. Windows has no function
 //   tables there.
+// - ARM (32 bits): only on Linux, little-endian. Its unwind tables are those of
+//   the ARM EHABI, and its <unwind.h> differs: see itanium/backtrace.c.
 // - arm64 on Windows: only with MinGW, whose <unwind.h> does the work; the
 //   code in windows/ knows only the registers of x64. ARM64EC defines the
 //   macros of x86-64, but unwinds differently.
@@ -147,6 +149,12 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 0
 #endif
+#if defined(__arm__) && defined(__ARM_EABI__) && !defined(__ARMEB__) && \
+    LIBUNWINDTRAIL_IS(OS_LINUX)
+#  define LIBUNWINDTRAIL_FLAG_CPU_ARM() 1
+#else
+#  define LIBUNWINDTRAIL_FLAG_CPU_ARM() 0
+#endif
 #if defined(__riscv) && defined(__LP64__)
 #  define LIBUNWINDTRAIL_FLAG_CPU_RISCV64() 1
 #else
@@ -157,11 +165,11 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_PPC64LE() 0
 #endif
-#if LIBUNWINDTRAIL_IS(CPU_X86_64) + LIBUNWINDTRAIL_IS(CPU_X86) +        \
-        LIBUNWINDTRAIL_IS(CPU_ARM64) + LIBUNWINDTRAIL_IS(CPU_RISCV64) + \
-        LIBUNWINDTRAIL_IS(CPU_PPC64LE) !=                               \
+#if LIBUNWINDTRAIL_IS(CPU_X86_64) + LIBUNWINDTRAIL_IS(CPU_X86) +           \
+        LIBUNWINDTRAIL_IS(CPU_ARM64) + LIBUNWINDTRAIL_IS(CPU_ARM) +        \
+        LIBUNWINDTRAIL_IS(CPU_RISCV64) + LIBUNWINDTRAIL_IS(CPU_PPC64LE) != \
     1
 #  error \
-      "libunwindtrail: unsupported processor (x86-64, arm64, riscv64, ppc64le; on Linux, FreeBSD and NetBSD also x86; on Windows x64, and arm64 with MinGW)"
+      "libunwindtrail: unsupported processor (x86-64, arm64, riscv64, ppc64le; on Linux, FreeBSD and NetBSD also x86; on Linux also 32-bit ARM; on Windows x64, and arm64 with MinGW)"
 #endif
 /// \endcond

@@ -23,6 +23,7 @@ set(targets
   "linux|x86_64-linux-gnu||OS_LINUX COMPILER_CLANG"
   "linux-i386|i386-linux-gnu||OS_LINUX COMPILER_CLANG"
   "linux-arm64|aarch64-linux-gnu||OS_LINUX COMPILER_CLANG"
+  "linux-armhf|arm-linux-gnueabihf||OS_LINUX COMPILER_CLANG"
   "linux-riscv64|riscv64-linux-gnu||OS_LINUX COMPILER_CLANG"
   "linux-ppc64le|powerpc64le-linux-gnu||OS_LINUX COMPILER_CLANG"
   "linux-gcc (simulated)|x86_64-linux-gnu|-U__clang__|OS_LINUX COMPILER_GCC"
@@ -52,6 +53,7 @@ set(targets
   "android-x86|i686-linux-android24||error: unsupported processor"
   "windows-x86|i686-pc-windows-msvc||error: unsupported processor"
   "windows-mingw-x86|i686-w64-mingw32||error: unsupported processor"
+  "linux-armeb|armeb-linux-gnueabihf||error: unsupported processor"
   "android-arm|armv7a-linux-androideabi24||error: unsupported processor"
   "haiku|x86_64-unknown-haiku||error: unsupported operating system"
   "ios|arm64-apple-ios17||error: unsupported operating system")
