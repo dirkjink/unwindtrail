@@ -152,7 +152,7 @@ A process should use one unwinder only; do not link a second one.
 
 - [Design](docs/design.md): how both backends work
 - [Differences from `<unwind.h>`](docs/differences.md), function by function
-- [Use by stacktrail](docs/stacktrail.md), with the [patch](docs/stacktrail-discovery.patch)
+- [Use by stacktrail](docs/stacktrail.md)
 - [ABI audit](docs/abi-audit.md), [validation](docs/validation.md), [changelog](CHANGELOG.md)
 - [Decision 0001](docs/decisions/0001-adopt-cmake-canonical.md): the project
   follows the template [cmake-canonical](https://github.com/dirkjink/cmake-canonical),
@@ -164,6 +164,6 @@ the most important ones in [CONVENTION.md](CONVENTION.md). How to contribute:
 coverage report and the API reference, is published at
 <https://dirkjink.github.io/unwindtrail/>.
 
-License: [MIT](LICENSE). The files of stacktrail that the tests use, and the
-patch for it, are under the [BSD-3-Clause](LICENSES/BSD-3-Clause.txt)
-license; they are not part of the library.
+License: [MIT](LICENSE). The files of stacktrail that the tests use are
+under the [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) license; they are not part
+of the library.

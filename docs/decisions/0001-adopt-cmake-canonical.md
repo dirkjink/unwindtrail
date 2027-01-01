@@ -35,7 +35,7 @@ rules, each with an ID.
 | PLAT-2 | `LIBUNWINDTRAIL_PLATFORM` accepts only the directory of the target: `windows` for MSVC and clang-cl, else `itanium` | Each directory calls the unwinder of its target and cannot be built elsewhere. A backend that only pretends to work would hide that. |
 | PLAT-4 | `platform_config.h` is in `details/`, not in `private/` | The public header `itanium.h` needs it. |
 | TEST-1 | `libunwindtrail.stacktrail_contract.test` has four targets from one source | It is compiled with four sets of macros, and the names of targets must differ. |
-| DEP-12 | Five files of stacktrail are copied into `libunwindtrail/tests/stacktrail/upstream/`, unchanged and with their license | The test needs exactly these files at one commit, and builds two of them outside their project. |
+| DEP-12 | Four files of stacktrail are copied into `libunwindtrail/tests/stacktrail/upstream/`, unchanged and with their license | The test needs exactly these files at one commit, and builds two of them outside their project. |
 | QA-4 | clang-tidy does not see the code for Windows, nor the files of stacktrail | The preset `tidy` runs on Linux and checks what is compiled there. Names and suppressions in the Windows code depend on reviews. |
 | QA-3 | Two more checks of clang-tidy are off, with the reasons in `libunwindtrail/.clang-tidy` | One does not fit a library that handles addresses as numbers, the other needs all of C23. |
 | TOOL-2 | CI also builds on Linux arm64, macOS and Windows, there with MSVC, clang-cl and MinGW (part of "Build"), on the BSDs (workflow "BSD"), and on Android, armhf, i386, riscv64, ppc64le and with icx (workflow "Targets") | The library exists for these platforms. |

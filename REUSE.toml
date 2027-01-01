@@ -18,12 +18,10 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 unwindtrail contributors"
 SPDX-License-Identifier = "MIT"
 
-# Unchanged files of stacktrail (libunwindtrail/tests/stacktrail/upstream/)
-# and the patch for it. SHA256SUMS records their bytes, so they get no
-# header of ours.
+# Unchanged files of stacktrail (libunwindtrail/tests/stacktrail/upstream/).
+# SHA256SUMS records their bytes, so they get no header of ours.
 [[annotations]]
 path = [
-    "docs/stacktrail-discovery.patch",
     "libunwindtrail/tests/stacktrail/upstream/**",
 ]
 precedence = "override"
