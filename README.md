@@ -27,7 +27,7 @@ compiler, and does not look up names or lines.
 | Linux | x86-64, x86 (32-bit, GCC only), arm64, ARM (32-bit, armhf), riscv64, ppc64le | GCC, Clang, Intel icx (x86-64) | of the compiler |
 | Android | x86-64, arm64 | Clang of the NDK (r27 or newer) | of the compiler |
 | macOS | x86-64, arm64 | AppleClang, Clang | of the system |
-| FreeBSD, OpenBSD | x86-64, arm64; FreeBSD also x86 (32-bit) | GCC, Clang | of the compiler |
+| FreeBSD, OpenBSD | x86-64, x86 (32-bit), arm64 | GCC, Clang | of the compiler |
 | Windows | x64 | MSVC 19.44 (Visual Studio 2022 17.14) or newer, clang-cl | `RtlVirtualUnwind2`, else `RtlVirtualUnwind` |
 | NetBSD, DragonFly BSD | x86-64; NetBSD also x86 (32-bit) and arm64 | GCC 13 or Clang 18, or newer | of the compiler |
 | Windows | x64 | MinGW-w64 with GCC or Clang | of the compiler |
@@ -145,8 +145,8 @@ A process should use one unwinder only; do not link a second one.
   program with `-funwind-tables`. There, a walk that stops early for lack of
   such data cannot be told from one that failed; only if it reaches no frame at
   all is the result an error.
-- No 32-bit processors except x86 on Linux, FreeBSD and NetBSD, and ARM on
-  Linux; no big-endian POWER, and on Windows for ARM only MinGW.
+- No 32-bit processors except x86 on Linux, FreeBSD, OpenBSD and NetBSD, and
+  ARM on Linux; no big-endian POWER, and on Windows for ARM only MinGW.
 
 ## Documentation
 
