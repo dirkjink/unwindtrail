@@ -38,7 +38,6 @@ and LLVM 19.1.7 ([UnwindLevel1.c](https://github.com/llvm/llvm-project/blob/llvm
 | [`_Unwind_GetLanguageSpecificData`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getlanguagespecificdata-1.html) | the LSDA; GCC for Windows answers for the frame before this one during a backtrace; GCC on 32-bit ARM gives an address for frames without an LSDA as well | on Windows the data of the exception handler, which is no LSDA; 0 with MinGW and on 32-bit ARM |
 | [`_Unwind_GetRegionStart`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getregionstart.html) | GCC for Windows answers for the frame before this one during a backtrace | the frame itself, on every system |
 | [`_Unwind_FindEnclosingFunction`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-findenclosingfunction.html) | GCC on Unix looks up the address minus 1; LLVM, and GCC for Windows, the address itself | the address itself |
-| [`_Unwind_GetTextRelBase`](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libgcc/unwind-seh.c;hb=refs/tags/releases/gcc-14.2.0#l164) (not in the LSB) | GCC: the text-relative base of DWARF, on Windows the base address of the module; LLVM ends the program | on Windows the base address of the module, elsewhere 0 |
 
 All functions that take a context accept null and then give 0.
 `unwindtrail_get_capabilities()` and `unwindtrail_try_get_gr()` have no original:
@@ -50,9 +49,10 @@ register is available.
 A program that expects `_URC_FATAL_PHASE1_ERROR` when its callback stops the walk
 defines `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` before it includes `<unwind.h>`. Then
 `_Unwind_GetLanguageSpecificData` also returns a pointer, as GCC declares it.
-On Windows, `_Unwind_GetTextRelBase` exists only in this mode.
+On Windows, `_Unwind_GetDataRelBase` exists only in this mode, and gives 0 as in GCC.
 
 ## What is missing
 
 Everything that throws, catches or continues exceptions, or that changes a
-context. The [ABI audit](abi-audit.md) lists those functions.
+context; and `_Unwind_GetTextRelBase`
+([decision 0002](decisions/0002-extent-of-the-api.md)). The [ABI audit](abi-audit.md) lists those functions.

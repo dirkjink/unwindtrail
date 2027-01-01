@@ -52,7 +52,6 @@ static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque) {
   if (!(caps & UNWINDTRAIL_CAP_LSDA)) {
     CHECK(unwindtrail_get_language_specific_data(ctx) == 0);
   }
-  CHECK(unwindtrail_get_text_rel_base(ctx) == 0);
   uintptr_t value = 99;
   CHECK(!unwindtrail_try_get_gr(ctx, UNWINDTRAIL_X64_RSP, &value) &&
         value == 0);

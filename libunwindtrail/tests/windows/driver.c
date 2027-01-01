@@ -69,10 +69,10 @@ __declspec(noinline) static _Unwind_Reason_Code capture(trace *out) {
 
 static void test_basic(void) {
   const uint32_t caps = unwindtrail_get_capabilities();
-  const uint32_t required =
-      UNWINDTRAIL_CAP_CFA | UNWINDTRAIL_CAP_REGION_START |
-      UNWINDTRAIL_CAP_LSDA | UNWINDTRAIL_CAP_FIND_ENCLOSING |
-      UNWINDTRAIL_CAP_X64_GR | UNWINDTRAIL_CAP_TEXT_REL_BASE;
+  const uint32_t required = UNWINDTRAIL_CAP_CFA | UNWINDTRAIL_CAP_REGION_START |
+                            UNWINDTRAIL_CAP_LSDA |
+                            UNWINDTRAIL_CAP_FIND_ENCLOSING |
+                            UNWINDTRAIL_CAP_X64_GR;
   CHECK((caps & required) == required);
   CHECK(((caps & UNWINDTRAIL_CAP_IP_INFO) != 0) ==
         (GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlVirtualUnwind2") !=

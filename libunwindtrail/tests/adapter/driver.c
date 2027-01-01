@@ -41,8 +41,6 @@ static _Unwind_Reason_Code stop(struct _Unwind_Context *context, void *data) {
   void *(*get_lsda)(struct _Unwind_Context *) = _Unwind_GetLanguageSpecificData;
   void *lsda = get_lsda(context);
 #  if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
-  CHECK(_Unwind_GetTextRelBase(context) ==
-        unwindtrail_get_text_rel_base(context));
   CHECK(_Unwind_GetDataRelBase(context) == 0);
 #  endif
   CHECK((uintptr_t)lsda == unwindtrail_get_language_specific_data(context));

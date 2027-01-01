@@ -72,7 +72,6 @@ to look up the function or line, use the address minus 1, unless
 | `unwindtrail_get_region_start` | `_Unwind_GetRegionStart` | yes | if the unwinder has it |
 | `unwindtrail_get_language_specific_data` | `_Unwind_GetLanguageSpecificData` | data of the handler, no LSDA | LSDA, if the unwinder has it; not with MinGW or on 32-bit ARM |
 | `unwindtrail_find_enclosing_function` | `_Unwind_FindEnclosingFunction` | yes | if the unwinder has it |
-| `unwindtrail_get_text_rel_base` | `_Unwind_GetTextRelBase` (GCC mode) | base of the module | no |
 | `unwindtrail_get_capabilities` | | yes | yes |
 
 What is not available gives 0 or null, and `unwindtrail_get_capabilities()`
@@ -164,6 +163,8 @@ programs that use the same one.
 - [Decision 0001](docs/decisions/0001-adopt-cmake-canonical.md): the project
   follows the template [cmake-canonical](https://github.com/dirkjink/cmake-canonical),
   and where it differs
+- [Decision 0002](docs/decisions/0002-extent-of-the-api.md): which functions of
+  `<unwind.h>` the library has
 
 The rules are in the [specification](https://dirkjink.github.io/cmake-canonical/spec/) of the template,
 the most important ones in [CONVENTION.md](CONVENTION.md). How to contribute:

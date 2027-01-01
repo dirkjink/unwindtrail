@@ -121,9 +121,7 @@ typedef enum unwindtrail_capability {
   /// unwindtrail_find_enclosing_function()
   UNWINDTRAIL_CAP_FIND_ENCLOSING = 1U << 4,
   /// unwindtrail_get_gr() knows at least one register of x86-64.
-  UNWINDTRAIL_CAP_X64_GR = 1U << 5,
-  /// unwindtrail_get_text_rel_base()
-  UNWINDTRAIL_CAP_TEXT_REL_BASE = 1U << 6
+  UNWINDTRAIL_CAP_X64_GR = 1U << 5
 } unwindtrail_capability;
 
 /// \brief Tells which queries the unwinder of this system answers.
@@ -286,23 +284,6 @@ unwindtrail_get_region_start(const unwindtrail_context *context);
 /// the address minus 1, so there the first byte of a function does not belong
 /// to it.
 LIBUNWINDTRAIL_EXPORT void *unwindtrail_find_enclosing_function(void *pc);
-
-/// \brief Gives the base address of the module of a frame on Windows, as GCC
-/// does there. It is not the text-relative base of DWARF.
-/// \param context the frame, or null
-/// \return the address; 0 on Unix, with MinGW, or if the frame has no unwind
-/// data
-/// \par Original
-/// [_Unwind_GetTextRelBase()](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libgcc/unwind-seh.c;hb=refs/tags/releases/gcc-14.2.0#l164)
-/// of GCC for Windows. It is an extension that neither the LSB nor the Itanium
-/// C++ ABI describes, so the link leads to the source.
-/// \par Differences
-/// - On Unix the result is always 0. There the original gives the text-relative
-///   base of DWARF (GCC), or ends the program (LLVM).
-/// - With MinGW the result is always 0 as well, although the original of GCC
-///   gives the base address of the module.
-LIBUNWINDTRAIL_EXPORT unwindtrail_ptr
-unwindtrail_get_text_rel_base(const unwindtrail_context *context);
 
 #ifdef __cplusplus
 }

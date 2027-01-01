@@ -78,6 +78,7 @@ nav:
       - Validation: validation.md
   - Decisions:
       - "0001: Adopt cmake-canonical": decisions/0001-adopt-cmake-canonical.md
+      - "0002: Extent of the API": decisions/0002-extent-of-the-api.md
   # A project made from the template has one link each here: the adoption
   # script removes the pages and sets the address.
   - Specification: https://dirkjink.github.io/cmake-canonical/spec/

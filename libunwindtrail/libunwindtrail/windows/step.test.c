@@ -78,7 +78,6 @@ static void test_metadata(const char *name) {
       CHECK(snapshot.ip == base + 0x120 &&
             snapshot.region_start == base + 0x100);
       CHECK(unwindtrail_get_language_specific_data(&snapshot) == base + 0x208);
-      CHECK(unwindtrail_get_text_rel_base(&snapshot) == base);
       CHECK(state.context.Rip == base + 0x120 &&
             state.context.Rsp == (uintptr_t)(stack + 1));
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_OK);
@@ -88,7 +87,6 @@ static void test_metadata(const char *name) {
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_OK);
       CHECK(snapshot.region_start == 0 &&
             unwindtrail_get_language_specific_data(&snapshot) == 0);
-      CHECK(unwindtrail_get_text_rel_base(&snapshot) == 0);
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_END);
     } else if (strcmp(name, "boundary") == 0) {
       stack[0] = base + 0x180; /* Exact end of the first function. */

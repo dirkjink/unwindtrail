@@ -51,20 +51,14 @@
 #define _URC_CONTINUE_UNWIND UNWINDTRAIL_CONTINUE_UNWIND
 #if defined(LIBUNWINDTRAIL_ITANIUM_GCC_SEH)
 #  define _Unwind_Backtrace unwindtrail_backtrace_gcc
-/* GCC's SEH backend supplies an image base and no data-relative base.
- * Only the library's own backend for Windows offers these extensions; they
- * are intentionally not emulated on top of an <unwind.h>. */
+/* GCC's SEH backend has no data-relative base and answers 0. Offered only with
+ * the library's own backend for Windows, not on top of an <unwind.h>. */
 #  if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
-static inline _Unwind_Ptr unwindtrail_itanium_text_base(
-    unwindtrail_context *context) {
-  return unwindtrail_get_text_rel_base(context);
-}
 static inline _Unwind_Ptr unwindtrail_itanium_data_base(
     unwindtrail_context *context) {
   (void)context;
   return 0;
 }
-#    define _Unwind_GetTextRelBase unwindtrail_itanium_text_base
 #    define _Unwind_GetDataRelBase unwindtrail_itanium_data_base
 #  endif
 static inline void *unwindtrail_itanium_gcc_lsda(unwindtrail_context *context) {

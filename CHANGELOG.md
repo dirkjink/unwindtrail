@@ -11,6 +11,10 @@
 - New: programs may include `<libunwindtrail/details/platform_config.h>` to find
   out whether the target is supported.
 - New: a test with a backtrace in a signal handler.
+- New: on Unix, the library itself allocates no memory and takes no lock.
+- Removed: `unwindtrail_get_text_rel_base()`, `UNWINDTRAIL_CAP_TEXT_REL_BASE` and
+  `_Unwind_GetTextRelBase`
+  ([decision 0002](docs/decisions/0002-extent-of-the-api.md)).
 - The tests use the current sources of stacktrail, which now walks the stack with
   this library. The patch for it is gone.
 

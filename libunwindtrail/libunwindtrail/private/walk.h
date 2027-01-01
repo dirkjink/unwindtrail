@@ -16,7 +16,6 @@ struct unwindtrail_context {
   uintptr_t ip;
   uintptr_t sp; /* Windows cursor SP; Unix native CFA, never checked as SP */
   uintptr_t region_start;
-  uintptr_t image_base;
   uintptr_t registers[UNWINDTRAIL_REGISTER_COUNT];
   uint32_t valid_registers;
   bool ip_before_instruction;
