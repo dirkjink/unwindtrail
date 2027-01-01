@@ -197,7 +197,12 @@ endif()
 # compiler.
 add_library(libunwindtrail-itanium INTERFACE)
 add_library(unwindtrail::itanium ALIAS libunwindtrail-itanium)
-set_target_properties(libunwindtrail-itanium PROPERTIES EXPORT_NAME itanium)
+# EXPORT_NO_SYSTEM: the directories of an imported target are system
+# directories by default, and clang-cl searches those (-imsvc) only after its
+# own headers, so it would find Clang's <unwind.h>.
+set_target_properties(libunwindtrail-itanium PROPERTIES
+  EXPORT_NAME      itanium
+  EXPORT_NO_SYSTEM ON)
 target_link_libraries(libunwindtrail-itanium INTERFACE libunwindtrail)
 target_sources(libunwindtrail-itanium
   INTERFACE FILE_SET compat TYPE HEADERS

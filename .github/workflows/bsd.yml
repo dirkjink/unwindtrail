@@ -41,7 +41,9 @@ jobs:
           - { name: OpenBSD, system: openbsd, version: '8.0', cc: cc, cxx: c++, install: pkg_add cmake ninja }
           # The compilers of these two systems are too old for C23.
           - { name: NetBSD, system: netbsd, version: '11.1', cc: clang, cxx: clang++, install: pkgin -y install cmake ninja-build clang }
-          - { name: DragonFly BSD, system: dragonflybsd, version: '6.4.2', cc: gcc14, cxx: g++14, install: pkg install -y cmake ninja gcc14 }
+          # The image has OpenSSL 3.0, the packages need 3.5, and pkg does not
+          # upgrade it on its own: cmake would not start.
+          - { name: DragonFly BSD, system: dragonflybsd, version: '6.4.2', cc: gcc14, cxx: g++14, install: pkg upgrade -y && pkg install -y cmake ninja gcc14 }
     env:
       INSTALL: ${{ matrix.install }}
       CC: ${{ matrix.cc }}
