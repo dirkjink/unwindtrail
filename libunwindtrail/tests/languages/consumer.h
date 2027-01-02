@@ -20,6 +20,10 @@
 #include <string.h>
 #include <unwind.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 static unwindtrail_reason_code consumer_frame(unwindtrail_context *frame,
                                               void *data) {
   unsigned *count = (unsigned *)data;
@@ -54,3 +58,7 @@ static void consumer_run(void) {
   (void)unwindtrail_get_capabilities();
   CHECK(strlen(LIBUNWINDTRAIL_VERSION_STR) > 0);
 }
+
+#ifdef __cplusplus
+}
+#endif

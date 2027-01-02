@@ -5,6 +5,7 @@
 #include <libunwindtrail/libunwindtrail.h>
 
 #include <support/check.h>
+#include <support/meeting.h>
 #include <windows/fixture.h>
 
 #include <Windows.h>
@@ -25,11 +26,15 @@ typedef struct trace {
   bool saw_fixture;
   HMODULE fixture_module;
   uintptr_t capture_region;
+  test_meeting *meeting;  // if set, the first frame waits for the others
 } trace;
 
 static _Unwind_Reason_Code collect(struct _Unwind_Context *context,
                                    void *data) {
   trace *result = data;
+  if (result->meeting && result->count == 0) {
+    test_meet(result->meeting);
+  }
   int before = -1;
   const uintptr_t ip = _Unwind_GetIPInfo(context, &before);
   const uintptr_t sp = _Unwind_GetCFA(context);
@@ -141,25 +146,29 @@ static void test_reentrant(void) {
   CHECK(calls == 1);
 }
 
-static const DWORD test_exception_code = ((DWORD)0xe1234567U);
 static _Unwind_Reason_Code raising_callback(struct _Unwind_Context *ctx,
                                             void *data) {
   (void)ctx;
-  (void)data;
-  RaiseException(test_exception_code, 0, 0, NULL);
+  const DWORD *code = data;
+  RaiseException(*code, 0, 0, NULL);
   return _URC_NORMAL_STOP;
 }
 
 static void test_callback_exception(void) {
-  bool handled = false;
-  __try {
-    (void)_Unwind_Backtrace(raising_callback, NULL);
-  } __except (GetExceptionCode() == test_exception_code
-                  ? EXCEPTION_EXECUTE_HANDLER
-                  : EXCEPTION_CONTINUE_SEARCH) {
-    handled = true;
+  // One of its own, and those that the library catches while it reads the
+  // stack: from a callback, they have to pass as well.
+  DWORD codes[] = {0xe1234567U, EXCEPTION_ACCESS_VIOLATION,
+                   EXCEPTION_IN_PAGE_ERROR};
+  for (size_t i = 0; i < sizeof codes / sizeof codes[0]; ++i) {
+    volatile bool handled = false;
+    __try {
+      (void)_Unwind_Backtrace(raising_callback, &codes[i]);
+    } __except (GetExceptionCode() == codes[i] ? EXCEPTION_EXECUTE_HANDLER
+                                               : EXCEPTION_CONTINUE_SEARCH) {
+      handled = true;
+    }
+    CHECK(handled);
   }
-  CHECK(handled);
 }
 
 // Written before the access that fails; read by the test.
@@ -201,7 +210,7 @@ static void test_interrupted(void) {
 
 __declspec(noinline) static unsigned recursive(unsigned depth, trace *t) {
   if (!depth) {
-    CHECK(capture(t) == _URC_END_OF_STACK);
+    CHECK(capture(t) == (t->stop_at ? _URC_NORMAL_STOP : _URC_END_OF_STACK));
     return 0;
   }
   volatile unsigned result = recursive(depth - 1, t);
@@ -221,24 +230,34 @@ static void test_recursion(void) {
   CHECK(repetitions >= 8);
 }
 
+// Each thread stops at another frame. In every round, all are inside a walk at
+// the same time.
 static DWORD WINAPI thread_entry(void *data) {
-  (void)data;
+  const test_worker *worker = data;
   for (unsigned i = 0; i < 32; ++i) {
     trace t = {0};
-    t.stop_at = 2;
-    CHECK(capture(&t) == _URC_NORMAL_STOP && t.count == 2);
+    t.stop_at = 2 + worker->number;
+    t.meeting = worker->meeting;
+    CHECK(recursive(TEST_THREADS, &t) == TEST_THREADS);
+    CHECK(t.count == t.stop_at);
+    CHECK((uintptr_t)_Unwind_FindEnclosingFunction((void *)(t.ip[0] - 1)) ==
+          t.capture_region);
   }
   return 0;
 }
 
 static void test_threads(void) {
-  HANDLE handles[4];
-  for (size_t i = 0; i < 4; ++i) {
-    handles[i] = CreateThread(NULL, 0, thread_entry, NULL, 0, NULL);
+  test_meeting meeting = TEST_MEETING_INIT;
+  test_worker workers[TEST_THREADS];
+  HANDLE handles[TEST_THREADS];
+  for (unsigned i = 0; i < TEST_THREADS; ++i) {
+    workers[i] = (test_worker){.number = i, .meeting = &meeting};
+    handles[i] = CreateThread(NULL, 0, thread_entry, &workers[i], 0, NULL);
     CHECK(handles[i] != NULL);
   }
-  CHECK(WaitForMultipleObjects(4, handles, TRUE, 10000) == WAIT_OBJECT_0);
-  for (size_t i = 0; i < 4; ++i) {
+  CHECK(WaitForMultipleObjects(TEST_THREADS, handles, TRUE, 10000) ==
+        WAIT_OBJECT_0);
+  for (size_t i = 0; i < TEST_THREADS; ++i) {
     DWORD code = 1;
     CHECK(GetExitCodeThread(handles[i], &code) && code == 0);
     CHECK(CloseHandle(handles[i]));
@@ -260,28 +279,29 @@ __declspec(noinline) static void compare_reference(void) {
   CHECK(capture(&t) == _URC_END_OF_STACK);
   const USHORT count =
       CaptureStackBackTrace(0, TRACE_CAPACITY, reference, NULL);
-  CHECK(count >= 2);
-  // Different capture call sites change leading frames. At least one common
-  // contiguous suffix of two return addresses must remain.
-  bool found = false;
-  for (size_t i = 0; i + 1 < t.count && !found; ++i) {
-    for (size_t j = 0; j + 1 < (size_t)count && !found; ++j) {
-      found = t.ip[i] == (uintptr_t)reference[j] &&
-              t.ip[i + 1] == (uintptr_t)reference[j + 1];
-    }
+  // Both reached the outermost frame, and not the end of their array.
+  CHECK(t.count < TRACE_CAPACITY && count < TRACE_CAPACITY);
+  // Different capture call sites change leading frames. From the outermost
+  // frame on, at least two return addresses must be the same in both.
+  size_t common = 0;
+  while (common < t.count && common < count &&
+         t.ip[t.count - 1 - common] ==
+             (uintptr_t)reference[count - 1 - common]) {
+    ++common;
   }
-  CHECK(found);
+  CHECK(common >= 2);
 }
 
 int main(void) {
   // What is tested: backtraces on the real stack of Windows: the first
-  //   frame, results of the callback, recursion, threads, a walk within a
-  //   callback, an exception from a callback, a walk in an exception filter,
-  //   a frame in a DLL, and the comparison with CaptureStackBackTrace().
+  //   frame, results of the callback, recursion, threads inside a walk at once,
+  //   a walk within a callback, an exception from a callback, a walk in an
+  //   exception filter, a frame in a DLL, and the comparison with
+  //   CaptureStackBackTrace().
   // Success criteria: only the instruction that raised the exception is marked
   //   as interrupted; the first frame is the caller of the library, frames
   //   rise on the stack, the exception reaches the test, and both ways to
-  //   capture the stack share their outer frames.
+  //   capture the stack share their outermost frames.
   // Why it matters: the library drives the unwind functions of Windows
   //   itself; a mistake there shows only on a real stack.
   test_basic();

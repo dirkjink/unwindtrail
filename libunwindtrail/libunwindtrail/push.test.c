@@ -80,9 +80,18 @@ static void test_limit(void) {
 static void test_errors(void) {
   result r = {0};
   unwindtrail_push_state s = state(&r, 0, 5, UNWINDTRAIL_CALLBACK_PROPAGATE);
-  CHECK(unwindtrail_push_finish(&s, true) == UNWINDTRAIL_END_OF_STACK);
+  // No frame at all: an error, also if the unwinder reports the end ...
+  CHECK(unwindtrail_push_finish(&s, true) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(unwindtrail_push_finish(&s, false) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  unwindtrail_context f = {.ip = 1};
+  // ... or its end marker right after the hidden frame.
+  s = state(&r, 1, 5, UNWINDTRAIL_CALLBACK_PROPAGATE);
+  unwindtrail_context f = {.ip = 0x101};
+  CHECK(unwindtrail_push_frame(&s, &f));
+  f.ip = 0;
+  CHECK(!unwindtrail_push_frame(&s, &f) && r.count == 0);
+  CHECK(unwindtrail_push_finish(&s, true) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+  s = state(&r, 0, 5, UNWINDTRAIL_CALLBACK_PROPAGATE);
+  f.ip = 1;
   CHECK(!unwindtrail_push_frame(&s, &f) && r.count == 0);
   CHECK(unwindtrail_push_finish(&s, true) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
   s = state(&r, 0, 2, UNWINDTRAIL_CALLBACK_PROPAGATE);
@@ -99,7 +108,8 @@ int main(void) {
   //   with which a backend whose unwinder calls back delivers its frames.
   // Success criteria: the hidden entry frame is skipped, a stop or an error
   //   is final and is reported by the chosen policy, no frame follows a stop,
-  //   and the limit ends the walk with an error.
+  //   and the limit ends the walk with an error, as does a walk without any
+  //   frame.
   // Why it matters: some unwinders call back again after a stop or lose the
   //   result; the state has to keep it.
   test_sequence();

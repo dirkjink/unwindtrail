@@ -6,8 +6,9 @@
 # Builds and tests the workspace natively with GCC or Clang, without vcpkg and
 # presets, for the platforms on which the presets are not used (Linux on
 # arm64, macOS, the BSDs, MinGW in a shell of MSYS2, Linux with icx): Debug and Release, static and shared, each with the
-# functional tests against the installation, and once without the optional
-# queries of the unwinder. POSIX sh: the BSDs have no bash.
+# functional tests against the installation, once without the optional queries of
+# the unwinder, and once without the lookup of functions only, as in a cross
+# build. POSIX sh: the BSDs have no bash.
 #
 # Usage: .github/scripts/test-platform.sh
 
@@ -40,4 +41,5 @@ for config in Debug Release; do
   done
 done
 run "$root/no-optional" -DCMAKE_BUILD_TYPE=Debug -DLIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL=ON
+run "$root/no-lookup" -DCMAKE_BUILD_TYPE=Release -DLIBUNWINDTRAIL_FIND_PC_MODE=DISABLED
 echo "platform: ok"

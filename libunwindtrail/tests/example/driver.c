@@ -28,6 +28,10 @@ int main(void) {
   //   and work against the installation.
   size_t count = 0;
   const _Unwind_Reason_Code result = _Unwind_Backtrace(print_frame, &count);
+  // Covers every printf() above: the stream remembers an error.
+  if (fflush(stdout) != 0 || ferror(stdout)) {
+    return 1;
+  }
   return count && (result == _URC_END_OF_STACK || result == _URC_NORMAL_STOP)
              ? 0
              : 1;

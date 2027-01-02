@@ -28,4 +28,8 @@ before version 1.0.
 - A program for `<unwind.h>` that calls `_Unwind_GetTextRelBase` no longer compiles with
   `unwindtrail::itanium`. On Windows, `GetModuleHandleEx()` with an address of the frame
   gives the same base address.
+- There is no release yet, so nothing promises that one build of 0.4.0 can replace
+  another: the soname `libunwindtrail.so.0.4` stays the same, but the function is gone.
+  Until the first release, build a program and the library from the same commit, as
+  stacktrail does with its submodule.
 - A further function needs a program that uses it, or an original in the LSB.

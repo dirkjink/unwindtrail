@@ -4,9 +4,17 @@
 
 #pragma once
 
+#include <libunwindtrail/details/platform_config.h>
+
 #cmakedefine01 LIBUNWINDTRAIL_HAVE_IP_INFO
 #cmakedefine01 LIBUNWINDTRAIL_HAVE_CFA
 #cmakedefine01 LIBUNWINDTRAIL_HAVE_REGION_START
+#if LIBUNWINDTRAIL_IS(CPU_ARM)
+// On 32-bit ARM the function gives an address for every frame, also for those
+// without such data, and nothing in the context tells them apart.
+#  define LIBUNWINDTRAIL_HAVE_LSDA 0
+#else
 #cmakedefine01 LIBUNWINDTRAIL_HAVE_LSDA
+#endif
 #cmakedefine01 LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING
 #define LIBUNWINDTRAIL_FIND_PC_BIAS @LIBUNWINDTRAIL_FIND_PC_BIAS@

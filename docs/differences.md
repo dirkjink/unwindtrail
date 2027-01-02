@@ -17,7 +17,7 @@ and LLVM 19.1.7 ([UnwindLevel1.c](https://github.com/llvm/llvm-project/blob/llvm
 
 - A walk returns the result with which the callback stopped it. GCC returns
   `_URC_FATAL_PHASE1_ERROR` instead.
-- A walk ends with an error after 4096 frames.
+- A walk ends with an error if the callback continues after 4096 frames.
 - `_Unwind_GetGR` knows few registers, and gives 0 for all others.
 - `_Unwind_GetLanguageSpecificData` gives data in another format on Windows, and
   0 with MinGW and on 32-bit ARM.
@@ -27,9 +27,10 @@ and LLVM 19.1.7 ([UnwindLevel1.c](https://github.com/llvm/llvm-project/blob/llvm
 | Original | GCC and LLVM | This library |
 | --- | --- | --- |
 | [`_Unwind_Backtrace`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html): result of a callback that stops the walk | GCC: `_URC_FATAL_PHASE1_ERROR`; LLVM: that of the callback | that of the callback; `unwindtrail_backtrace_gcc()` behaves like GCC |
-| `_Unwind_Backtrace`: length | no limit | an error after 4096 frames |
+| `_Unwind_Backtrace`: length | no limit | an error if the callback continues after 4096 frames; if it stops at the last one, its result counts |
 | `_Unwind_Backtrace`: end of the stack | GCC can report a last frame with the address 0 | such a frame is not reported; an error if it was interrupted, as after a call through a null function pointer |
 | `_Unwind_Backtrace`: no frame, because the caller has no unwind data | LLVM: `_URC_END_OF_STACK` | an error |
+| `_Unwind_Backtrace`: a later frame has no unwind data | `_URC_END_OF_STACK`; GCC on ppc64le: `_URC_NORMAL_STOP` | on Unix `_URC_END_OF_STACK`, on ppc64le with GCC an error |
 | `_Unwind_Backtrace` on 32-bit ARM: result at the end of the stack | GCC: `_URC_FAILURE` (9), as for every other end | `_URC_END_OF_STACK` if there was at least one frame, else `_URC_FATAL_PHASE1_ERROR` |
 | `_Unwind_Backtrace`: no callback | is called, and crashes | an error |
 | [`_Unwind_GetIP`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getip.html) | | no difference |

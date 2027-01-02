@@ -143,7 +143,9 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 ///   ::UNWINDTRAIL_END_OF_STACK at the end of the stack, or
 ///   ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the walk failed, reported no frame,
 ///   reached the limit of 4096 frames, or has no callback. The frames reported
-///   before an error are valid. On Unix, ::UNWINDTRAIL_END_OF_STACK does not
+///   before an error are valid. A callback that stops the walk at frame 4096
+///   still determines the result: the limit counts only if it asks for
+///   another frame. On Unix, ::UNWINDTRAIL_END_OF_STACK does not
 ///   prove that the backtrace is complete: unwinders also report it at code
 ///   without unwind data, and that of LLVM after an error.
 /// \par Original
@@ -152,7 +154,8 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 /// - The result of a callback that stops the walk is returned on every system.
 ///   The original does so in LLVM; in GCC it returns
 ///   `_URC_FATAL_PHASE1_ERROR`, see unwindtrail_backtrace_gcc().
-/// - The walk ends with an error after 4096 frames; the original has no limit.
+/// - The walk ends with an error if the callback continues after 4096 frames;
+///   the original has no limit.
 /// - A frame with the address 0 ends the walk and is not reported. GCC can
 ///   report one at the end of the stack. If it is an interrupted frame, as
 ///   after a call through a null function pointer, the result is an error, as
@@ -168,7 +171,8 @@ unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data);
 /// does.
 /// \param callback receives each frame
 /// \param user_data is passed to the callback unchanged
-/// \return ::UNWINDTRAIL_END_OF_STACK or ::UNWINDTRAIL_FATAL_PHASE1_ERROR
+/// \return ::UNWINDTRAIL_END_OF_STACK or ::UNWINDTRAIL_FATAL_PHASE1_ERROR; at
+///   the limit of 4096 frames the latter, whether the callback stops or not
 /// \par Original
 /// [_Unwind_Backtrace()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html)
 /// \par Differences

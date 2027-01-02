@@ -11,6 +11,7 @@
 #include <libunwindtrail/libunwindtrail.h>
 
 #include <support/check.h>
+#include <support/meeting.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -76,8 +77,6 @@ static inline uintptr_t test_module(uintptr_t pc) {
 #endif
 }
 
-enum { TEST_THREADS = 4 };
-
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS)
 typedef DWORD test_thread_result;
 #  define TEST_THREAD_CALL WINAPI
@@ -87,12 +86,18 @@ typedef void *test_thread_result;
 #endif
 typedef test_thread_result(TEST_THREAD_CALL *test_thread_fn)(void *);
 
-// Runs the function in TEST_THREADS threads at once and waits for them.
+// Runs the function in TEST_THREADS threads at once, each with a test_worker,
+// and waits for them.
 static inline void test_run_threads(test_thread_fn function) {
+  test_meeting meeting = TEST_MEETING_INIT;
+  test_worker workers[TEST_THREADS];
+  for (unsigned i = 0; i < TEST_THREADS; ++i) {
+    workers[i] = (test_worker){.number = i, .meeting = &meeting};
+  }
 #if LIBUNWINDTRAIL_IS(OS_WINDOWS)
   HANDLE threads[TEST_THREADS];
   for (size_t i = 0; i < TEST_THREADS; ++i) {
-    threads[i] = CreateThread(nullptr, 0, function, nullptr, 0, nullptr);
+    threads[i] = CreateThread(nullptr, 0, function, &workers[i], 0, nullptr);
     CHECK(threads[i] != nullptr);
   }
   CHECK(WaitForMultipleObjects(TEST_THREADS, threads, TRUE, INFINITE) ==
@@ -105,7 +110,7 @@ static inline void test_run_threads(test_thread_fn function) {
   // NOLINTNEXTLINE(misc-include-cleaner)
   pthread_t threads[TEST_THREADS];
   for (size_t i = 0; i < TEST_THREADS; ++i) {
-    CHECK(pthread_create(&threads[i], nullptr, function, nullptr) == 0);
+    CHECK(pthread_create(&threads[i], nullptr, function, &workers[i]) == 0);
   }
   for (size_t i = 0; i < TEST_THREADS; ++i) {
     CHECK(pthread_join(threads[i], nullptr) == 0);
