@@ -131,12 +131,13 @@
 // cmake/libunwindtrail-check-targets.cmake lists them as well.
 // - x86 (32 bits): only on Linux with GCC, and on FreeBSD, OpenBSD and NetBSD.
 //   Windows has no function tables there.
-// - ARM (32 bits): only on Linux, little-endian. Its unwind tables are those of
-//   the ARM EHABI, and its <unwind.h> differs: see itanium/backtrace.c.
-// - arm64: not on DragonFly BSD, which exists only for x86-64. On Windows only
-//   with MinGW, whose <unwind.h> does the work; the code in windows/ knows only
-//   the registers of x64. ARM64EC defines the macros of x86-64, but unwinds
-//   differently.
+// - ARM (32 bits): only on Linux, little-endian and with the hard-float ABI
+//   (armhf). Its unwind tables are those of the ARM EHABI, and its <unwind.h>
+//   differs: see itanium/backtrace.c.
+// - arm64: only little-endian, and not on DragonFly BSD, which exists only for
+//   x86-64. On Windows only with MinGW, whose <unwind.h> does the work; the
+//   code in windows/ knows only the registers of x64. ARM64EC defines the
+//   macros of x86-64, but unwinds differently.
 // - RISC-V (64 bits): only on Linux.
 // - POWER: only on Linux, little-endian. The big-endian ABI has function
 //   pointers that are no code addresses.
@@ -154,14 +155,14 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86() 0
 #endif
-#if defined(__aarch64__) && !defined(__ILP32__) && \
+#if defined(__aarch64__) && !defined(__AARCH64EB__) && !defined(__ILP32__) && \
     !LIBUNWINDTRAIL_IS(ABI_MSVC) && !LIBUNWINDTRAIL_IS(OS_DRAGONFLY)
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 0
 #endif
 #if defined(__arm__) && defined(__ARM_EABI__) && !defined(__ARMEB__) && \
-    LIBUNWINDTRAIL_IS(OS_LINUX)
+    defined(__ARM_PCS_VFP) && LIBUNWINDTRAIL_IS(OS_LINUX)
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM() 0

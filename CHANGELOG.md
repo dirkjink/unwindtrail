@@ -9,10 +9,16 @@
 - Fixed: a walk that finds no frame is an error on every system. With the unwinder
   of LLVM it counted as complete.
 - Fixed: `<libunwindtrail/details/platform_config.h>` accepts only the targets in the
-  table of the README. It accepted others as well, among them Linux on i386 with Clang
-  and Android on riscv64.
+  table of the README. It accepted others as well, among them Linux on i386 with Clang,
+  Android on riscv64, 32-bit ARM with the soft-float ABI, and big-endian arm64.
 - Fixed: a walk that ends at a call through a null function pointer is an error, if
   the unwinder marks the interrupted frame. It counted as complete.
+- Fixed: flags that cause a warning, such as `-static-libgcc` with Clang, no longer
+  stop the configuration with the message that there is no unwinder.
+- Fixed: other linker flags in an existing build tree make CMake look at the unwinder
+  again. It kept what it had found out about the old one.
+- Fixed: on ppc64le, a library built with Clang could in very rare cases crash at a
+  frame without unwind data.
 - New: 32-bit x86 (i386) on Linux with GCC, and on FreeBSD, OpenBSD and
   NetBSD. No register can be read there.
 - New: Linux on 32-bit ARM (armhf). Programs need `-funwind-tables`. The
