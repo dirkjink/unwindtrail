@@ -202,10 +202,11 @@ static void test_terminal_and_limits(void) {
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
+  // The end before the first frame is an error as well.
   f.terminal = UNWINDTRAIL_STEP_END;
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
                          UNWINDTRAIL_CALLBACK_PROPAGATE) ==
-        UNWINDTRAIL_END_OF_STACK);
+        UNWINDTRAIL_FATAL_PHASE1_ERROR);
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
   f = (fixture){.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 1, collect, &c,
@@ -223,6 +224,7 @@ static void test_bounds(void) {
   CHECK(!unwindtrail_valid_sp((unwindtrail_limits){5, 5}, 5));
   CHECK(unwindtrail_valid_sp(bounds, 0x9000));
   CHECK(!unwindtrail_valid_stack_read(bounds, 0x9000, 8));
+  CHECK(!unwindtrail_valid_stack_read(bounds, 0x9008, 8));
   CHECK(unwindtrail_valid_stack_read(bounds, 0x8ff8, 8));
   CHECK(!unwindtrail_valid_stack_read(bounds, 0x8ff8, SIZE_MAX));
   CHECK(!unwindtrail_valid_stack_read(bounds, UINTPTR_MAX, 8));

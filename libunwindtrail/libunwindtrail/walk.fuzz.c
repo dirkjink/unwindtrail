@@ -110,8 +110,10 @@ static void check_ranges(struct reader input) {
   }
   const unwindtrail_limits limits = {.low = base, .high = pc};
   if (unwindtrail_valid_stack_read(limits, base + rva[0], rva[1])) {
-    require(base + rva[0] >= limits.low &&
-            limits.high - (base + rva[0]) >= rva[1]);
+    // The order first: beyond the upper limit, the difference wraps around.
+    const uintptr_t address = base + rva[0];
+    require(limits.low <= address && address <= limits.high &&
+            limits.high - address >= rva[1]);
   }
 }
 
@@ -123,7 +125,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   // Success criteria: a program receives only frames with a usable address,
   //   at most as many as the limit; from unwindtrail_walk() with aligned
   //   stack pointers that rise within the stack. A range that the checks
-  //   accept lies within its bounds.
+  //   accept lies within its bounds. A walk without any frame is an error.
   // Why it matters: on a damaged stack the frames are arbitrary. These checks
   //   keep the library from reading beyond the stack or looping forever.
   const struct reader input = {.data = data, .size = size};
@@ -136,8 +138,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       .limit = 16,
       .ordered = true,
   };
-  (void)unwindtrail_walk(step, &walk, walk.last_sp, walk.limits, walk.limit,
-                         receive, &walk, UNWINDTRAIL_CALLBACK_PROPAGATE);
+  const unwindtrail_reason_code result =
+      unwindtrail_walk(step, &walk, walk.last_sp, walk.limits, walk.limit,
+                       receive, &walk, UNWINDTRAIL_CALLBACK_PROPAGATE);
+  require(walk.delivered != 0 || result == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 
   struct walk pushed = {.input = input, .limit = 16};
   unwindtrail_push_state state = {.callback = receive,

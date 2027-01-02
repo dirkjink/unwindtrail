@@ -62,6 +62,11 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
 
 unwindtrail_reason_code unwindtrail_push_finish(
     const unwindtrail_push_state *state, bool native_end) {
+  // The caller of the library exists. If the walk did not find even that frame,
+  // it has no unwind tables or the stack is damaged.
+  if (state->delivered == 0) {
+    return UNWINDTRAIL_FATAL_PHASE1_ERROR;
+  }
   if (state->stopped) {
     return state->result;
   }

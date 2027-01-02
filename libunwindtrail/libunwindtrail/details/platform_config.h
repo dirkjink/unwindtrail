@@ -126,29 +126,36 @@
 
 // Processor: exactly one flag is 1. The ABIs of 64-bit processors with 32-bit
 // pointers (x32, ILP32) are not supported.
-// - x86 (32 bits): only on Linux, FreeBSD, OpenBSD and NetBSD. Windows has no
-//   function tables there.
+// Only the combinations in the table of README.md: programs rely on this header
+// to tell whether the library supports a target.
+// cmake/libunwindtrail-check-targets.cmake lists them as well.
+// - x86 (32 bits): only on Linux with GCC, and on FreeBSD, OpenBSD and NetBSD.
+//   Windows has no function tables there.
 // - ARM (32 bits): only on Linux, little-endian. Its unwind tables are those of
 //   the ARM EHABI, and its <unwind.h> differs: see itanium/backtrace.c.
-// - arm64 on Windows: only with MinGW, whose <unwind.h> does the work; the
-//   code in windows/ knows only the registers of x64. ARM64EC defines the
-//   macros of x86-64, but unwinds differently.
-// - POWER: only little-endian. The big-endian ABI has function pointers that
-//   are no code addresses.
+// - arm64: not on DragonFly BSD, which exists only for x86-64. On Windows only
+//   with MinGW, whose <unwind.h> does the work; the code in windows/ knows only
+//   the registers of x64. ARM64EC defines the macros of x86-64, but unwinds
+//   differently.
+// - RISC-V (64 bits): only on Linux.
+// - POWER: only on Linux, little-endian. The big-endian ABI has function
+//   pointers that are no code addresses.
 #if (defined(__x86_64__) || defined(_M_X64)) && !defined(__ILP32__) && \
     !defined(_M_ARM64EC) && !defined(__arm64ec__)
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86_64() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86_64() 0
 #endif
-#if defined(__i386__) &&                                             \
-    (LIBUNWINDTRAIL_IS(OS_LINUX) || LIBUNWINDTRAIL_IS(OS_FREEBSD) || \
-     LIBUNWINDTRAIL_IS(OS_OPENBSD) || LIBUNWINDTRAIL_IS(OS_NETBSD))
+#if defined(__i386__) &&                                                 \
+    ((LIBUNWINDTRAIL_IS(OS_LINUX) && LIBUNWINDTRAIL_IS(COMPILER_GCC)) || \
+     LIBUNWINDTRAIL_IS(OS_FREEBSD) || LIBUNWINDTRAIL_IS(OS_OPENBSD) ||   \
+     LIBUNWINDTRAIL_IS(OS_NETBSD))
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_X86() 0
 #endif
-#if defined(__aarch64__) && !defined(__ILP32__) && !LIBUNWINDTRAIL_IS(ABI_MSVC)
+#if defined(__aarch64__) && !defined(__ILP32__) && \
+    !LIBUNWINDTRAIL_IS(ABI_MSVC) && !LIBUNWINDTRAIL_IS(OS_DRAGONFLY)
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM64() 0
@@ -159,12 +166,13 @@
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_ARM() 0
 #endif
-#if defined(__riscv) && defined(__LP64__)
+#if defined(__riscv) && defined(__LP64__) && LIBUNWINDTRAIL_IS(OS_LINUX)
 #  define LIBUNWINDTRAIL_FLAG_CPU_RISCV64() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_RISCV64() 0
 #endif
-#if defined(__powerpc64__) && defined(__LP64__) && defined(__LITTLE_ENDIAN__)
+#if defined(__powerpc64__) && defined(__LP64__) && \
+    defined(__LITTLE_ENDIAN__) && LIBUNWINDTRAIL_IS(OS_LINUX)
 #  define LIBUNWINDTRAIL_FLAG_CPU_PPC64LE() 1
 #else
 #  define LIBUNWINDTRAIL_FLAG_CPU_PPC64LE() 0
@@ -174,6 +182,6 @@
         LIBUNWINDTRAIL_IS(CPU_RISCV64) + LIBUNWINDTRAIL_IS(CPU_PPC64LE) != \
     1
 #  error \
-      "libunwindtrail: unsupported processor (x86-64, arm64, riscv64, ppc64le; on Linux, FreeBSD, OpenBSD and NetBSD also x86; on Linux also 32-bit ARM; on Windows x64, and arm64 with MinGW)"
+      "libunwindtrail: unsupported processor (x86-64, and arm64 except on DragonFly BSD; on FreeBSD, OpenBSD, NetBSD and with GCC on Linux also x86; on Linux also 32-bit ARM, riscv64 and ppc64le; on Windows x64, and arm64 with MinGW)"
 #endif
 /// \endcond

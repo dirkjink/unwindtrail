@@ -79,9 +79,9 @@ static uintptr_t region_start(unwindtrail_itanium_walk *walk,
   walk->last_region = start;
   // For a frame without unwind data, GCC still gives the region of the frame
   // before it. The same region twice can also be recursion, so look it up.
-  if (repeated &&
-      (unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) != 0 &&
-      !unwindtrail_find_enclosing_function((const void *)lookup)) {
+  // Without a lookup the two cannot be told apart: no region is better than
+  // that of another function.
+  if (repeated && !unwindtrail_find_enclosing_function((const void *)lookup)) {
     return 0;
   }
   return start;
@@ -103,13 +103,7 @@ static uintptr_t frame_address(struct _Unwind_Context *native) {
 #endif
 
 // Whether the unwinder ended the walk because the stack ended.
-static bool native_end(const unwindtrail_push_state *state,
-                       _Unwind_Reason_Code result) {
-  // A walk without any frame is an error: the caller of the library exists, but
-  // has no unwind tables.
-  if (state->delivered == 0) {
-    return false;
-  }
+static bool native_end(_Unwind_Reason_Code result) {
 #if LIBUNWINDTRAIL_IS(CPU_ARM)
   // GCC for ARM has one result for the end of the stack, a function without
   // unwind tables and a real error: _URC_FAILURE. The first two are the end
@@ -193,8 +187,7 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
                                             .limit = UNWINDTRAIL_MAX_FRAMES}}; \
   const _Unwind_Reason_Code native_result =                                    \
       _Unwind_Backtrace(receive_native_frame, &walk);                          \
-  return unwindtrail_push_finish(&walk.push,                                   \
-                                 native_end(&walk.push, native_result))
+  return unwindtrail_push_finish(&walk.push, native_end(native_result))
 
 __attribute__((noinline)) unwindtrail_reason_code
 unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {

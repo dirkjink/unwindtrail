@@ -59,6 +59,7 @@ typedef struct unwindtrail_push_state {
 
 bool unwindtrail_push_frame(unwindtrail_push_state *state,
                             unwindtrail_context *frame);
+// The result of the walk; an error if it delivered no frame.
 unwindtrail_reason_code unwindtrail_push_finish(
     const unwindtrail_push_state *state, bool native_end);
 

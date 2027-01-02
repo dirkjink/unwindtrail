@@ -9,6 +9,7 @@
 #include <itanium/without_tables.h>
 #include <support/check.h>
 #include <support/itanium_system.h>
+#include <support/meeting.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -29,11 +30,15 @@ typedef struct trace {
   size_t stop_at;
   unwindtrail_reason_code stop_reason;
   bool gcc;
+  test_meeting *meeting;  // if set, the first frame waits for the others
 } trace;
 
 static unwindtrail_reason_code collect(unwindtrail_context *ctx, void *opaque) {
   trace *r = opaque;
   CHECK(r->count < CAPACITY);
+  if (r->meeting && r->count == 0) {
+    test_meet(r->meeting);
+  }
   int before = -1;
   const uintptr_t ip = unwindtrail_get_ip_info(ctx, &before);
   CHECK(ip && (before == 0 || before == 1));
@@ -115,9 +120,13 @@ static void test_basic(void) {
   CHECK(test_region(r.lookup[1]) == b);
   const uint32_t caps = unwindtrail_get_capabilities();
   if (caps & UNWINDTRAIL_CAP_REGION_START) {
-    // A region contains the frame's code, so it starts at or before it.
-    CHECK(r.region[0] != 0 && r.region[0] <= r.lookup[0]);
-    CHECK(r.region[1] != 0 && r.region[1] <= r.lookup[1]);
+    // A region contains the frame's code, so it starts at or before it. If two
+    // neighbors share one, the second needs the lookup.
+    const bool lookup = (caps & UNWINDTRAIL_CAP_FIND_ENCLOSING) != 0;
+    for (size_t i = 0; i < r.count; ++i) {
+      CHECK(r.region[i] != 0 || !lookup);
+      CHECK(r.region[i] <= r.lookup[i]);
+    }
 #if !LIBUNWINDTRAIL_IS(OS_MACOS) && !LIBUNWINDTRAIL_IS(CPU_ARM)
     // Apple's linker, and every linker for ARM, merges neighboring functions
     // with equal unwind data into one region, which then starts at the first
@@ -201,11 +210,19 @@ static void test_reentrant(void) {
   CHECK(count == 1);
 }
 
+// Each thread stops at another frame. In every round, all are inside a walk at
+// the same time.
 static test_thread_result TEST_THREAD_CALL thread_entry(void *arg) {
-  (void)arg;
+  const test_worker *worker = arg;
+  const uintptr_t site =
+      test_region(TEST_FUNCTION_ADDRESS(capture_fn, capture_site));
   for (unsigned i = 0; i < 32; ++i) {
-    trace r = {.stop_at = 2, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
-    CHECK(capture_site(&r) == UNWINDTRAIL_NORMAL_STOP && r.count == 2);
+    trace r = {.stop_at = 2 + worker->number,
+               .stop_reason = UNWINDTRAIL_NORMAL_STOP,
+               .meeting = worker->meeting};
+    CHECK(recursive(TEST_THREADS, &r) == TEST_THREADS);
+    CHECK(r.count == r.stop_at);
+    CHECK(test_region(r.lookup[0]) == site);
   }
   return 0;
 }
@@ -243,6 +260,7 @@ typedef void (*signal_fn)(void);
 static trace signal_trace;
 static unwindtrail_reason_code signal_result;
 static sigjmp_buf signal_return;
+static struct sigaction signal_previous[3];
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 static void on_trap(int number) {
@@ -264,11 +282,18 @@ static void test_signal(void) {
   memset(&action, 0, sizeof action);
   action.sa_handler = on_trap;
   CHECK(sigemptyset(&action.sa_mask) == 0);
-  for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
-    CHECK(sigaction(signals[i], &action, nullptr) == 0);
-  }
+  static_assert(sizeof signal_previous / sizeof signal_previous[0] ==
+                sizeof signals / sizeof signals[0]);
+  // The handler jumps back into this function, so it is installed only while
+  // the target of the jump is valid.
   if (sigsetjmp(signal_return, 1) == 0) {
+    for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
+      CHECK(sigaction(signals[i], &action, &signal_previous[i]) == 0);
+    }
     interrupted_outer();
+  }
+  for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
+    CHECK(sigaction(signals[i], &signal_previous[i], nullptr) == 0);
   }
   const uintptr_t inner =
       test_region(TEST_FUNCTION_ADDRESS(signal_fn, interrupted));
@@ -321,6 +346,10 @@ static void test_without_tables(void) {
   if ((unwindtrail_get_capabilities() & UNWINDTRAIL_CAP_FIND_ENCLOSING) &&
       !unwindtrail_find_enclosing_function((void *)r.lookup[0])) {
     CHECK(r.count == 1);
+  }
+  // A walk that ends at the function found no tables for it. That does not
+  // depend on the lookup, which the library may not have.
+  if (r.count == 1) {
     CHECK(r.region[0] == 0);
   }
 }
@@ -328,8 +357,8 @@ static void test_without_tables(void) {
 int main(void) {
   // What is tested: backtraces with the real unwinder of the system: the
   //   first frame, results of the callback, recursion, a walk within a
-  //   callback, several threads, a frame in a shared library, and a walk in
-  //   a signal handler, and a caller without unwind tables.
+  //   callback, several threads inside a walk at once, a frame in a shared
+  //   library, a walk in a signal handler, and a caller without unwind tables.
   // Success criteria: the first frame is the caller of the library, each
   //   function appears where the test called it, and every query agrees with
   //   the capability bits. Only the address of the interrupted function is

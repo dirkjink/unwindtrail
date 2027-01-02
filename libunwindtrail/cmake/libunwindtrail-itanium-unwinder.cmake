@@ -19,9 +19,14 @@ set_property(CACHE LIBUNWINDTRAIL_FIND_PC_MODE PROPERTY STRINGS AUTO EXACT RETUR
 function(libunwindtrail_find_itanium_unwinder)
     cmake_push_check_state(RESET)
     set(CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
-    # Probe in the same language dialect as the production Unix target.
+    # Probe in the same language dialect as the production Unix target: CMake
+    # passes these variables on to the checks, and CMAKE_C_EXTENSIONS as the
+    # build sets it. As an option among the flags, the standard would lose
+    # against the one that CMake adds after it for CMAKE_C_STANDARD.
+    set(CMAKE_C_STANDARD 23)
+    set(CMAKE_C_STANDARD_REQUIRED ON)
     # A missing declaration must not quietly pass an executable link check.
-    set(CMAKE_REQUIRED_FLAGS "-Werror=implicit-function-declaration -Werror ${CMAKE_C23_STANDARD_COMPILE_OPTION} ${libunwindtrail_unwind_table_flag}")
+    set(CMAKE_REQUIRED_FLAGS "-Werror=implicit-function-declaration -Werror ${libunwindtrail_unwind_table_flag}")
     if(LIBUNWINDTRAIL_ITANIUM_LIBRARIES STREQUAL "AUTO")
         set(keys driver gcc_s unwind cxxabi cxxabi_pthread)
     elseif(LIBUNWINDTRAIL_ITANIUM_LIBRARIES STREQUAL "DEFAULT")
@@ -41,7 +46,7 @@ function(libunwindtrail_find_itanium_unwinder)
         # Give each runtime/link line its own probe cache entries. Hash the
         # exact list and compiler flags, so a change of custom libraries
         # cannot reuse a successful result for a different link line.
-        string(SHA256 fingerprint "C23-strict-v2|${libunwindtrail_unwind_table_flag}|${CMAKE_C_COMPILER}|${CMAKE_C_COMPILER_VERSION}|${CMAKE_C_FLAGS}|${CMAKE_REQUIRED_LIBRARIES}|${CMAKE_OSX_ARCHITECTURES}|${CMAKE_OSX_DEPLOYMENT_TARGET}|${CMAKE_SYSROOT}")
+        string(SHA256 fingerprint "C23-v3|${CMAKE_C_EXTENSIONS}|${libunwindtrail_unwind_table_flag}|${CMAKE_C_COMPILER}|${CMAKE_C_COMPILER_VERSION}|${CMAKE_C_FLAGS}|${CMAKE_REQUIRED_LIBRARIES}|${CMAKE_OSX_ARCHITECTURES}|${CMAKE_OSX_DEPLOYMENT_TARGET}|${CMAKE_SYSROOT}")
         string(SUBSTRING "${fingerprint}" 0 16 fingerprint)
         set(probe "LIBUNWINDTRAIL_LINK_${key}_${fingerprint}")
         check_c_source_compiles("

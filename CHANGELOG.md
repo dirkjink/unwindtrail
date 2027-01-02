@@ -3,9 +3,14 @@
 ## Unreleased
 
 - Fixed: with the unwinder of GCC on Unix, `unwindtrail_get_region_start()` gave the
-  region of another function for a frame without unwind data. It gives 0 now.
+  region of another function for a frame without unwind data. It gives 0 now. If the
+  lookup of functions is switched off (`LIBUNWINDTRAIL_FIND_PC_MODE`), it also gives 0
+  for a recursive call.
 - Fixed: a walk that finds no frame is an error on every system. With the unwinder
   of LLVM it counted as complete.
+- Fixed: `<libunwindtrail/details/platform_config.h>` accepts only the targets in the
+  table of the README. It accepted others as well, among them Linux on i386 with Clang
+  and Android on riscv64.
 - Fixed: a walk that ends at a call through a null function pointer is an error, if
   the unwinder marks the interrupted frame. It counted as complete.
 - New: 32-bit x86 (i386) on Linux with GCC, and on FreeBSD, OpenBSD and
