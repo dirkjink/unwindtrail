@@ -1,5 +1,7 @@
 # Code & Defect Analysis — unwindtrail / libunwindtrail 0.4.0
 
+Status of 2027-01-02, added after the analysis: all 4 findings are resolved. Only this paragraph, the check marks and the lines "Status" are new. The rest of the report, with its line numbers, describes commit `94f96ee`.
+
 1. Identification of the codebase
    - **Repository** `https://github.com/dirkjink/unwindtrail.git`
    - **Commit (full object ID, SHA-1)** `94f96ee6ff2b0ff9635498be626e7fc46a151c12`
@@ -174,7 +176,8 @@ None found within the reviewed scope.
 
 ### 🟡 Medium
 
-- [ ] **1.** `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:29` — Medium · high · Build/link defect · build & portability
+- [x] **1.** `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:29` — Medium · high · Build/link defect · build & portability
+  - **Status (2027-01-02)** — Fixed in `efc6b56`. Only a missing declaration is an error in the probes now, also if the build itself sets `-Werror`, and the message names the log of CMake. All five configurations of this finding, and `-Wc99-c11-compat`, configure and build with every query available. `test-platform.sh` checks that such flags do not change the result; the old code fails there.
   - **Symptom → cause** — The configuration stops with "No native <unwind.h> ... Install the system compiler's unwind development/runtime package", although the unwinder is there. The probes apply `-Werror` to everything in `CMAKE_C_FLAGS`, so any warning the flags cause in a probe looks like a missing unwinder.
   - **Supported target** — Linux x86-64 with Clang and with GCC (`./README.md:27`)
   - **Configuration** — Clang 20 with a link option in `CMAKE_C_FLAGS`: `-static-libgcc`, `-stdlib=libc++`, `-fuse-ld=lld` or `-Wl,-z,relro`. GCC 13 with `-Wbad-function-cast`.
@@ -186,7 +189,8 @@ None found within the reviewed scope.
 
 ### 🟢 Low
 
-- [ ] **2.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:55` — Low · high · Runtime defect · undefined behavior
+- [x] **2.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:55` — Low · high · Runtime defect · undefined behavior
+  - **Status (2027-01-02)** — Fixed in `efc6b56`. On ppc64le, the state of a walk begins with three words that stay 0, so the unwinder never finds a CFA there. With the reproducer of this finding, no build with Clang 19 or GCC 14 crashed any more, in 5 runs each at `-O0`, `-O2` and `-O3` in QEMU. There is no permanent test: it would need a stack at a chosen address and Clang for ppc64le in CI.
   - **Symptom → cause** — On ppc64le, `unwindtrail_backtrace()` built with Clang can crash in GCC's unwinder. At a frame without unwind data, the unwinder takes the callback argument for a structure of its own and compares the 8-byte word at offset 16 with the CFA. `policy` fills only 4 of these bytes. The other 4 are padding, which the initializer at `:183` does not set.
   - **Violated contract or invariant** — The comment at `:53-55`: "The policy, 0 or 1, never does" equal the CFA. The `static_assert` at `:56` checks only the offset.
   - **Feasible path** — `unwindtrail_backtrace()` (`:193`) → `_Unwind_Backtrace()` (`:189`) → a frame without unwind data, whose CFA is a multiple of 4 GiB and whose high half is in the padding → the unwinder writes through the first word, the address of the callback.
@@ -196,7 +200,8 @@ None found within the reviewed scope.
   - **Rating rationale** — The effect is serious, but a 16-byte aligned address is a multiple of 4 GiB in only about 1 of 2²⁸ cases, and the other conditions must hold as well. A stack placed on such a boundary on purpose raises the odds. The README promises Clang on ppc64le (`./README.md:27`), `./docs/validation.md:16` shows tests only with GCC.
   - **Fix strategy** — Make the whole 8-byte word defined, for example by a member as wide as a pointer, and let the assertion check size and offset.
 
-- [ ] **3.** `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:49` — Low · high · Runtime defect · build & portability
+- [x] **3.** `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:49` — Low · high · Runtime defect · build & portability
+  - **Status (2027-01-02)** — Fixed in `efc6b56`. The key contains the linker flags, the standard libraries, and the target and toolchain of the compiler. The example of this finding gives the right function in a reused tree. `test-platform.sh` checks that new linker flags run the probes again; the old code does not. Still not tried with the real unwinder of LLVM.
   - **Symptom → cause** — After an existing build tree is switched to another unwinder through `CMAKE_EXE_LINKER_FLAGS`, the function lookup uses the address correction of the old one. The key of the cached probe results leaves these flags out, although they reach the probes.
   - **Violated contract or invariant** — "The address is always looked up itself" (`./libunwindtrail/libunwindtrail/libunwindtrail.h:298`), and the intention at `:46`, "Give each runtime/link line its own probe cache entries".
   - **Feasible path** — Configure, configure again with the new flags, no probe runs, `LIBUNWINDTRAIL_FIND_PC_BIAS` stays 1 → `unwindtrail_find_enclosing_function()` (`./libunwindtrail/libunwindtrail/itanium/backtrace.c:214`) looks up the address plus 1.
@@ -206,7 +211,8 @@ None found within the reviewed scope.
   - **Rating rationale** — It needs an existing tree and a route that the README does not name; the documented option `LIBUNWINDTRAIL_ITANIUM_LIBRARIES` works. The result is silently wrong, though.
   - **Fix strategy** — Add the linker flags, and other settings that select the runtime, to the key.
 
-- [ ] **4.** `./libunwindtrail/libunwindtrail/details/platform_config.h:163` — Low · medium · Convention deviation · build & portability
+- [x] **4.** `./libunwindtrail/libunwindtrail/details/platform_config.h:163` — Low · medium · Convention deviation · build & portability
+  - **Status (2027-01-02)** — Fixed in `efc6b56`. The header rejects both targets. That armel is not meant follows from the README, CI, the validation page and the changelog, which all name only armhf. The matrix of targets expects it, and fails with the old header.
   - **Symptom → cause** — The documented check for supported targets also accepts 32-bit ARM with soft-float calls (armel) and big-endian arm64. The conditions at `:157` and `:163` do not test these properties.
   - **Rule** — `./README.md:85`: the check "compiles only on a target of the table above". The table says "ARM (32-bit, armhf)". The comment at `:129` repeats the rule.
   - **Deviation** — `arm-linux-gnueabi`, `armv7-linux-musleabi` and `aarch64_be-linux-gnu` compile; `armeb-linux-gnueabihf` and big-endian POWER are rejected. Exceptions checked: the comment at `:134` demands only little-endian for ARM, so armel may be intended. For arm64 nothing mentions the byte order.
