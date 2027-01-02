@@ -11,14 +11,13 @@
 name: Targets
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', mkdocs.yml]
   pull_request:
     paths-ignore: ['**.md', mkdocs.yml]
-  # Weekly: compilers and images change without a commit here.
+  # main is checked at night and not on every push, like in build.yml. On
+  # Mondays also without a new commit: compilers and images change on their own.
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: "47 20 * * 0,2-6"
+    - cron: "47 20 * * 1" # the job "Changes" compares this text
   workflow_dispatch:
 
 permissions:
@@ -33,8 +32,43 @@ defaults:
     shell: bash
 
 jobs:
+  # Whether there is something to do: a nightly run skips the other jobs if its
+  # commit was already checked.
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to find earlier runs
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for an earlier run
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=true
+          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" != "47 20 * * 1" ] \
+            && [ "$(.github/scripts/already-checked.sh targets.yml)" = true ]; then
+            echo "This commit was already checked."
+            code=false
+          fi
+          echo "code: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   emulated:
     name: Linux ${{ matrix.target }} (QEMU)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -63,6 +97,8 @@ jobs:
 
   android:
     name: Android x86_64 (emulator)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -90,6 +126,8 @@ jobs:
 
   icx:
     name: Linux (icx)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

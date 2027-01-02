@@ -3,7 +3,8 @@
 <!-- The build badge shows the required check "Build" on main, not the
      workflow: that also fails for a job on which "Build" does not depend,
      such as the dependency scan, or a macOS job that gets no runner in a
-     project that has one and lets "Build" only warn about it (build.yml). -->
+     project that has one and lets "Build" only warn about it (build.yml).
+     main is checked at night, so a new commit has no result until then. -->
 [![Build](https://img.shields.io/github/check-runs/dirkjink/unwindtrail/main?nameFilter=Build&label=Build)](https://github.com/dirkjink/unwindtrail/actions/workflows/build.yml?query=branch%3Amain)
 [![CodeQL](https://github.com/dirkjink/unwindtrail/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dirkjink/unwindtrail/actions/workflows/codeql.yml)
 [![Docs](https://github.com/dirkjink/unwindtrail/actions/workflows/docs.yml/badge.svg?branch=main)](https://dirkjink.github.io/unwindtrail/)
