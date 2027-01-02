@@ -290,8 +290,9 @@ unwindtrail_get_region_start(const unwindtrail_context *context);
 
 /// \brief Finds the code region that contains an address.
 /// \param pc the address itself, not a return address
-/// \return the start of the region, on macOS not necessarily that of the
-/// function (see unwindtrail_get_region_start()); null if it is not known
+/// \return the start of the region, on macOS and 32-bit ARM not necessarily
+/// that of the function (see unwindtrail_get_region_start()); null if it is not
+/// known
 /// \par Original
 /// [_Unwind_FindEnclosingFunction()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-findenclosingfunction.html)
 /// \par Differences
