@@ -185,7 +185,7 @@ Full denotes complete source reading of the named owned unit. The downstream gro
 
 ## 5. Findings as a checklist
 
-Status of 2027-01-02, added after the review: findings 1 and 2 are resolved, the others are open. Only this paragraph, the check marks and the lines "Status" are new. The rest of the report, with its line numbers, describes commit `a4f88ee`.
+Status of 2027-01-02, added after the review: findings 1 to 5 are resolved, and the open questions 6 and 7 are answered. Only this paragraph, the check marks and the lines "Status" are new. The rest of the report, with its line numbers, describes commit `a4f88ee`.
 
 ### 🔴 Critical
 
@@ -219,7 +219,7 @@ None confirmed.
   - **Reversibility** — Local build policy change, requiring reconfiguration and feature comparison on affected toolchains. Deferral retains the extra diagnostic step.
   - **Status (2027-01-02)** — Done in `5ab3769`: the probes use the standard and the extensions setting of the backend.
 
-- [ ] **3.** [ARM selection — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:97`] {Low} {high} {Structural violation} {Layering & Dependencies}
+- [x] **3.** [ARM selection — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:97`] {Low} {high} {Structural violation} {Layering & Dependencies}
   - **Short description** — A generated C probe independently tests a compiler target macro to disable LSDA.
   - **Actual structure** — The probe tests `__arm__`, caches the result and overrides the provider capability at lines 97–105. The package header at `./libunwindtrail/libunwindtrail/details/platform_config.h:156` combines this macro with Linux, EABI and endianness. `./libunwindtrail/libunwindtrail/itanium/backtrace.c:93` uses the resulting CPU flag.
   - **Solved problem / justification** — Suppression of unreliable ARM handler data is justified by `./docs/design.md:96`. PLAT-4 in `./../cmake-canonical/docs/spec/platform.md:57` reserves predefined target tests to one header. ADR 0001 permits its public location. `./libunwindtrail/CMakeLists.txt:328` reiterates single ownership without an exception for executable probes.
@@ -227,8 +227,9 @@ None confirmed.
   - **Evidence** — The CMake check compiles C without including the platform header. Its output changes `./libunwindtrail/libunwindtrail/private/itanium_features.h.in` and the branch at `./libunwindtrail/libunwindtrail/itanium/backtrace.c:38`. `./.github/scripts/check-layout.cmake:596` separates CMake files from the sources examined at lines 664–685. Embedded check **outside the check scope**.
   - **Proportionate alternative** — Consult the existing target flag in the probe, keeping the LSDA exception and granting the probe access to the package header.
   - **Reversibility** — Local to configuration, with ARM and non-ARM revalidation. Deferring keeps a second independent decision.
+  - **Status (2027-01-02)** — Done in `197822d`, more simply than proposed: the probe is gone. The generated header `itanium_features.h` includes `platform_config.h` and switches the LSDA off with its flag `CPU_ARM`. Preprocessed for five processors, only 32-bit ARM loses the LSDA; the tests for armhf run in CI.
 
-- [ ] **4.** [Installed consumers — `./libunwindtrail/tests/CMakeLists.txt:85`] {Low} {high} {Under-engineering} {Testability & Test Architecture}
+- [x] **4.** [Installed consumers — `./libunwindtrail/tests/CMakeLists.txt:85`] {Low} {high} {Under-engineering} {Testability & Test Architecture}
   - **Short description** — The functional suite has no independent consumer of the installed base target alone.
   - **Actual structure** — `./libunwindtrail/tests/CMakeLists.txt:19` discovers the package. Lines 87, 101–104, 111–131 and 141–146 link the platform driver, example, two adapter, four language and two downstream variants to `unwindtrail::itanium`. This brings both targets' usage requirements into every executable.
   - **Solved problem / justification** — Using both names together checks behavior and signatures (`./libunwindtrail/tests/languages/consumer.h:11`). `./README.md:38` and `./libunwindtrail/CMakeLists.txt:194` separately promise a plain API client gets no compatibility include directory.
@@ -236,8 +237,9 @@ None confirmed.
   - **Evidence** — `./libunwindtrail/CMakeLists.txt:206` links the interface to the base, and the historical installed compile at `./build/platform/Release-OFF-tests/build.ninja:312` shows the extra root. A source build of the backend cannot establish installed import isolation. The base-only scenario is **outside the check scope** of these drivers. No actual leakage established.
   - **Proportionate alternative** — Exercise one installed base-only consumer and verify its ordinary header search environment while retaining both adapter policies. This adds one small consumer configuration.
   - **Reversibility** — Test-only change with no migration. Until then an import regression could pass all ten scenarios.
+  - **Status (2027-01-02)** — Done in `197822d`: the new functional test `libunwindtrail-tests.plain` links only `unwindtrail::unwindtrail`, in C99, and does not compile if `<unwind.h>` is the one of this library. It was tried with a build that passes the directory on by mistake.
 
-- [ ] **5.** [Unix termination contract — `./README.md:146`] {Low} {high} {Drift} {Runtime Responsibility}
+- [x] **5.** [Unix termination contract — `./README.md:146`] {Low} {high} {Drift} {Runtime Responsibility}
   - **Short description** — The Unix summary promises normal termination at missing unwind tables after any delivered frame. The documented POWER provider case produces a distinct error.
   - **Actual structure** — In the absence of an earlier stop, GCC POWER's documented `_URC_NORMAL_STOP` fails the non-ARM end test at `./libunwindtrail/libunwindtrail/itanium/backtrace.c:105` through line 118. Lines 192–195 and `./libunwindtrail/libunwindtrail/walk.c:63` then return fatal phase one.
   - **Solved problem / justification** — `./docs/design.md:106` and HEAD commit `a4f88eebc0b5ca3dc81ec0532e8e1b025bd513d7` preserve a useful distinction. The broader warning about incomplete traces in `./libunwindtrail/libunwindtrail/libunwindtrail.h:143` remains appropriate. The categorical README statement did not follow this change.
@@ -245,20 +247,23 @@ None confirmed.
   - **Evidence** — `./libunwindtrail/tests/itanium/driver.c:307` permits the POWER-specific error. `./libunwindtrail/tests/stacktrail/upstream/libstacktrail/private/unwinder.h:17`, `./libunwindtrail/tests/stacktrail/upstream/libstacktrail/simple.c:92` and `./libunwindtrail/tests/stacktrail/upstream/libstacktrail/stacktrail.c:178` show the conditional handoff. `./libunwindtrail/libunwindtrail/stacktrail_contract.test.c:176` covers the resulting error with a substitute. Native POWER execution at HEAD **unknown**. The mismatch is between published intent and the specified branch, independent of how often the provider returns it.
   - **Proportionate alternative** — Qualify the Unix summary with the known provider exception while preserving the distinction for existing callers.
   - **Reversibility** — Documentation is local. Changing runtime mapping instead could suppress diagnostics. Deferral leaves callers with conflicting guidance.
+  - **Status (2027-01-02)** — Done in `197822d`: the README names the exception for GCC on ppc64le, and `docs/differences.md` has a row for it. The behavior is unchanged.
 
 ### ❔ Open questions
 
-- [ ] **6.** [Installed minimum modes — `./libunwindtrail/tests/CMakeLists.txt:106`] {Open question} {Potential High}
+- [x] **6.** [Installed minimum modes — `./libunwindtrail/tests/CMakeLists.txt:106`] {Open question} {Potential High}
   - **Affected unit/scope** — C99 and C++98 installed consumers of both public targets, including default and GCC adapter selection on Linux and the documented MSVC default exception.
   - **Unresolved premise** — Do effective installed invocations at this HEAD preserve the requested minimum modes and obtain all generated declarations and link requirements? Private C23 and explicit consumer settings support that intent. Historical GNU draft-mode execution cannot settle it.
   - **Needed evidence** — [MISSING - please supply] Revision-linked installed static and shared package exports, isolated config discovery, actual C and C++ compile lines including final standard, pedantic options, definitions and include order, diagnostics, links and results for the current drivers and plain C client. Identify MSVC defaults separately.
   - **Potential impact** — A verified mode increase or missing declaration that prevents supported clients building would affect an advertised entry point. Successful strict-mode evidence would close the compatibility question. No incompatibility inferred from absent logs.
+  - **Status (2027-01-02)** — Answered: the modes are preserved. Built against an installation, static and shared, with GCC 13 and Clang 20 on Linux x86-64, the final options are `-std=c99` or `-std=c++98` with `-pedantic-errors`, for the plain client, the default and the GCC adapter. Only the directories of the installation and of the tests are searched in addition; there is no warning, and all 11 tests pass. MSVC and clang-cl use their default modes; the four programs with the adapter passed there in CI at `a4f88ee`, the plain client has not run there yet.
 
-- [ ] **7.** [Snapshot compatibility — `./libunwindtrail/CMakeLists.txt:36`] {Open question} {Potential Medium}
+- [x] **7.** [Snapshot compatibility — `./libunwindtrail/CMakeLists.txt:36`] {Open question} {Potential Medium}
   - **Affected unit/scope** — Linux x86-64 System V, old 0.4.0 client compiled against `bd126a5723b008e8e43c75fcafeb4f07671c5784` with the current 0.4.0 shared provider, or relinked against its static archive.
   - **Unresolved premise** — Did anyone distribute mutually replaceable pre-tag builds under the same SONAME and depend on the removed text-base symbol or its bit? ADR 0001 records no release, ADR 0002 expressly removes the query, and the sampled Stacktrail code does not use it. Same-minor package selection alone establishes no snapshot commitment.
   - **Needed evidence** — [MISSING - please supply] Snapshot distribution and support policy, affected old executable imports and embedded constants, current export table and unchanged-client loader and behavioral results if such substitution is promised. For static consumers separate relink results from source rebuilds.
   - **Potential impact** — A dependent binary could fail symbol resolution or retain superseded inline assumptions. A source-pinned rebuild policy without interchangeable snapshots would leave an intentional pre-release change and no demonstrated migration obligation.
+  - **Status (2027-01-02)** — Answered, as far as the repository shows: it has no tag and no release, and stacktrail builds the library from a submodule. So there is no promise that two builds of 0.4.0 can replace each other. Decision 0002 says so since `197822d`. Whether somebody passed on a build privately cannot be seen here.
 
 ## 6. Systemic patterns
 
