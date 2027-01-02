@@ -50,7 +50,7 @@ echo "== $root/flags"
 features=libunwindtrail/libunwindtrail/private/itanium_features.h
 cmake --fresh -S . -B "$root/flags" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   "-DCMAKE_C_FLAGS=$flags -Wbad-function-cast -L."
-cmp "$root/Release-OFF/$features" "$root/flags/$features"
+cmake -E compare_files "$root/Release-OFF/$features" "$root/flags/$features"
 # Other linker flags can select another unwinder: the same tree must ask again.
 cmake -S . -B "$root/flags" -DCMAKE_EXE_LINKER_FLAGS=-L. >"$root/flags/again.log"
 grep -q 'Performing Test LIBUNWINDTRAIL_LINK_' "$root/flags/again.log"
