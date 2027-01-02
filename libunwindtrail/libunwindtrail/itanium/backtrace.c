@@ -197,19 +197,34 @@ unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data) {
 }
 #undef LIBUNWINDTRAIL_BACKTRACE_BODY
 
+#if LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING
+// The unwinder of GCC takes the argument for a return address and looks up the
+// byte before it, that of LLVM looks up the address itself. A function of this
+// file tells which one it is: for its first two bytes only GCC's gives
+// different answers. Found out at every call and not once: that needs no state,
+// and the answer of a build need not hold for the unwinder of the program.
+static bool looks_up_return_address(void) {
+  // Not a public function: in a program that is not position-independent, the
+  // address of one can be that of a jump to it.
+  const uintptr_t entry = (uintptr_t)receive_native_frame;
+  return _Unwind_FindEnclosingFunction((void *)entry) !=
+         _Unwind_FindEnclosingFunction((void *)(entry + 1));
+}
+#endif
+
 void *unwindtrail_find_enclosing_function(const void *pc) {
 #if LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING
-  const uintptr_t address = (uintptr_t)pc;
+  uintptr_t address = (uintptr_t)pc;
   if (address == 0) {
     return nullptr;
   }
-#  if LIBUNWINDTRAIL_FIND_PC_BIAS
-  if (address > UINTPTR_MAX - LIBUNWINDTRAIL_FIND_PC_BIAS) {
-    return nullptr;
+  if (looks_up_return_address()) {
+    if (address == UINTPTR_MAX) {
+      return nullptr;
+    }
+    ++address;
   }
-#  endif
-  return _Unwind_FindEnclosingFunction(
-      (void *)(address + LIBUNWINDTRAIL_FIND_PC_BIAS));
+  return _Unwind_FindEnclosingFunction((void *)address);
 #else
   (void)pc;
   return nullptr;

@@ -3,9 +3,13 @@
 ## Unreleased
 
 - Fixed: with the unwinder of GCC on Unix, `unwindtrail_get_region_start()` gave the
-  region of another function for a frame without unwind data. It gives 0 now. If the
-  lookup of functions is switched off (`LIBUNWINDTRAIL_FIND_PC_MODE`), it also gives 0
-  for a recursive call.
+  region of another function for a frame without unwind data. It gives 0 now. If
+  the unwinder has no lookup of functions, as on 32-bit ARM, it also gives 0 for a
+  recursive call.
+- Fixed: `unwindtrail_find_enclosing_function()` works in cross builds without an emulator,
+  and `unwindtrail_get_region_start()` gives the region of recursive calls there.
+- Removed: the CMake option `LIBUNWINDTRAIL_FIND_PC_MODE`. The library finds out at run
+  time how the unwinder looks up a function.
 - Fixed: a walk that finds no frame is an error on every system. With the unwinder
   of LLVM it counted as complete.
 - Fixed: `<libunwindtrail/details/platform_config.h>` accepts only the targets in the

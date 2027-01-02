@@ -91,9 +91,8 @@ that processor, which the library does not support.
    RtlLookupFunctionEntry, and the LSDA is reported as not available.
    On Unix, _Unwind_GetRegionStart of GCC does the same for a frame without
    unwind data. So a region that equals the one before is looked up again, and
-   is 0 if nothing is found. Without the enclosing lookup, which a cross build
-   without an emulator has only if LIBUNWINDTRAIL_FIND_PC_MODE is set, it is
-   always 0 then, also in a recursion.
+   is 0 if nothing is found. Without the enclosing lookup, which
+   GCC for 32-bit ARM does not have, it is always 0 then, also in a recursion.
    32-bit ARM has unwind tables of its own (ARM EHABI). During a backtrace,
    _Unwind_GetCFA of GCC reads a variable that was never set there, so the
    stack pointer of the frame (register 13) is used. The LSDA is reported as
@@ -104,6 +103,10 @@ that processor, which the library does not support.
    frames at 4,096, and stores the user callback's reason independently
    of the native unwinder's return-code mapping. Nested capture and
    simultaneous threads use only local state.
+   The cap is needed: on a damaged stack whose frame links to itself, the
+   unwinder of GCC never ends. On Windows the rising stack pointer already ends
+   the walk. The value is a choice: a deeper recursion loses its outermost
+   frames, and the result is then an error.
 5. Errors of the native unwinder lead to a fatal phase-1 result, unless an
    already recorded user stop or terminal marker takes precedence.
    LLVM's unwinder reports an error as the end of the stack, and both do so at
@@ -114,8 +117,10 @@ that processor, which the library does not support.
    of the stack as _URC_FAILURE, like an error, and that counts as the end.
    No further callbacks are delivered after stop. Return-IP adjustment
    is solely the consumer's responsibility.
-6. Optional enclosing lookup uses the calibrated exact-PC adjustment;
-   without a lookup, or without its calibration, it yields NULL. Native unwinder
+6. The optional enclosing lookup must know whether the unwinder looks up the
+   address or the byte before it. Each call finds that out by looking up the
+   first two bytes of a function of the library. This also works in a cross
+   build. Without a lookup in the unwinder it yields NULL. Native unwinder
    internals own metadata discovery/progression and memory safety.
    The Windows monotonic-SP and stack-bound checks are deliberately
    not imposed on the native unwinder's CFA (which is not always SP).

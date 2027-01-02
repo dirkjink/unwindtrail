@@ -134,7 +134,6 @@ Options for Unix systems and MinGW:
 | --- | --- |
 | `LIBUNWINDTRAIL_ITANIUM_LIBRARIES` | libraries of the unwinder: `AUTO` tries the default of the compiler, `gcc_s`, `unwind` and `c++abi`; `DEFAULT` only the first; or a list |
 | `LIBUNWINDTRAIL_REQUIRE_IP_INFO` | stop if the unwinder has no `_Unwind_GetIPInfo()` |
-| `LIBUNWINDTRAIL_FIND_PC_MODE` | how the unwinder looks up a function: `AUTO` finds out by running a test, `EXACT`, `RETURN_ADDRESS`, `DISABLED`. A cross build cannot run the test and switches the query off, unless the mode is set |
 | `LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL` | use none of the optional queries, to test the fallback |
 
 A process should use one unwinder only; do not link a second one. The library is

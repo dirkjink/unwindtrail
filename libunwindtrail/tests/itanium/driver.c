@@ -193,6 +193,15 @@ static void test_recursion(void) {
     }
   }
   CHECK(repeat >= 6);
+  // The same region again is that of a recursive call: the lookup tells it
+  // from a frame without unwind data.
+  const uint32_t needed =
+      UNWINDTRAIL_CAP_REGION_START | UNWINDTRAIL_CAP_FIND_ENCLOSING;
+  if ((unwindtrail_get_capabilities() & needed) == needed) {
+    for (size_t i = 0; i < r.count; ++i) {
+      CHECK(r.region[i] != 0);
+    }
+  }
 }
 
 static unwindtrail_reason_code nested(unwindtrail_context *ctx, void *opaque) {

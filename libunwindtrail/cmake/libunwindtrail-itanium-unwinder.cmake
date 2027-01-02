@@ -6,15 +6,10 @@
 # opt-in adapter while compiling the native backend.
 include(CheckCSourceCompiles)
 include(CheckCCompilerFlag)
-include(CheckCSourceRuns)
 include(CMakePushCheckState)
 
 set(LIBUNWINDTRAIL_ITANIUM_LIBRARIES "AUTO" CACHE STRING
     "Native unwind link libraries: AUTO, DEFAULT (compiler driver), or explicit semicolon-separated list")
-
-set(LIBUNWINDTRAIL_FIND_PC_MODE "AUTO" CACHE STRING
-    "Function lookup: AUTO calibrates for the native unwinder; EXACT, RETURN_ADDRESS, or DISABLED")
-set_property(CACHE LIBUNWINDTRAIL_FIND_PC_MODE PROPERTY STRINGS AUTO EXACT RETURN_ADDRESS DISABLED)
 
 function(libunwindtrail_find_itanium_unwinder)
     cmake_push_check_state(RESET)
@@ -99,61 +94,9 @@ function(libunwindtrail_find_itanium_unwinder)
         set(LIBUNWINDTRAIL_HAVE_LSDA OFF)
     endif()
 
-    # GCC's _Unwind_FindEnclosingFunction treats its input as a return
-    # address (pc-1); other implementations can use exact addresses.
-    # Calibrate with the selected runtime, not a compiler-brand assumption.
-    # Cross builds cannot run this test unless an emulator is configured.
-    set(LIBUNWINDTRAIL_FIND_PC_BIAS 0)
-    if(LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING)
-        if(LIBUNWINDTRAIL_FIND_PC_MODE STREQUAL "AUTO")
-            if(CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
-                set(LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING OFF)
-                message(STATUS "Function lookup disabled for uncalibrated cross build; set LIBUNWINDTRAIL_FIND_PC_MODE if it is known how the unwinder looks up addresses")
-            else()
-                set(calibration_source "
-                    #include <unwind.h>
-                    #include <stdint.h>
-                    #include <string.h>
-                    __attribute__((noinline)) static int target(int x) {
-                        volatile int y = x;
-                        return y + 1;
-                    }
-                    int main(void) {
-                        int (*p)(int) = target;
-                        uintptr_t pc = 0;
-                        _Static_assert(sizeof pc == sizeof p, \"function pointer width\");
-                        memcpy(&pc, &p, sizeof pc);
-                        return (uintptr_t)_Unwind_FindEnclosingFunction((void *)(pc + BIAS)) == pc
-                            && target(1) == 2 ? 0 : 1;
-                    }")
-                foreach(bias 0 1)
-                    set(CMAKE_REQUIRED_DEFINITIONS "-DBIAS=${bias}")
-                    set(run_probe "LIBUNWINDTRAIL_FIND_BIAS_${bias}_${fingerprint}")
-                    check_c_source_runs("${calibration_source}" "${run_probe}")
-                    if(${run_probe})
-                        set(LIBUNWINDTRAIL_FIND_PC_BIAS ${bias})
-                        break()
-                    endif()
-                    if(bias EQUAL 1)
-                        set(LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING OFF)
-                        message(WARNING "Cannot calibrate exact native function lookup; disabling optional lookup capability.")
-                    endif()
-                endforeach()
-            endif()
-        elseif(LIBUNWINDTRAIL_FIND_PC_MODE STREQUAL "RETURN_ADDRESS")
-            set(LIBUNWINDTRAIL_FIND_PC_BIAS 1)
-        elseif(LIBUNWINDTRAIL_FIND_PC_MODE STREQUAL "DISABLED")
-            set(LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING OFF)
-        elseif(NOT LIBUNWINDTRAIL_FIND_PC_MODE STREQUAL "EXACT")
-            message(FATAL_ERROR "Invalid LIBUNWINDTRAIL_FIND_PC_MODE")
-        endif()
-    elseif(NOT LIBUNWINDTRAIL_FIND_PC_MODE MATCHES "^(AUTO|DISABLED)$")
-        message(FATAL_ERROR "Selected native runtime has no _Unwind_FindEnclosingFunction")
-    endif()
     foreach(feature IP_INFO CFA REGION_START LSDA FIND_ENCLOSING)
         set(LIBUNWINDTRAIL_HAVE_${feature} "${LIBUNWINDTRAIL_HAVE_${feature}}" PARENT_SCOPE)
     endforeach()
-    set(LIBUNWINDTRAIL_FIND_PC_BIAS "${LIBUNWINDTRAIL_FIND_PC_BIAS}" PARENT_SCOPE)
     cmake_pop_check_state()
     set(libunwindtrail_link_libraries "${selected}" PARENT_SCOPE)
     message(STATUS "libunwindtrail native unwind link selection: ${selected_key} [${selected}]")
