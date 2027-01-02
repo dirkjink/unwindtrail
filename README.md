@@ -145,7 +145,8 @@ programs that use the same one.
 - Only the current thread, and only reading.
 - Inlined functions and tail calls have no frame of their own. A walk ends
   early at code without unwind data. On Unix its result is then the same as at the end
-  of the stack, unless it found no frame at all.
+  of the stack, unless it found no frame at all. GCC on ppc64le tells the two apart:
+  there it is an error.
 - Signal handlers: on Unix, the library itself allocates no memory and takes no lock.
   Whether a backtrace is safe there depends only on the unwinder of the system, which
   can do both, above all in the first backtrace: take one before, outside the handler.

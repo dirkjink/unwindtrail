@@ -27,7 +27,7 @@ rules, each with an ID.
 | Rule | Difference | Reason |
 | --- | --- | --- |
 | CMK-6 | C23 is `PRIVATE`, not `PUBLIC`. With MSVC, `/std:clatest` is set as an option | The public headers need only C99 or C++, so a program chooses its standard itself. Older versions of CMake know no C23 for MSVC. |
-| CODE-1 | One functional test is in C99 and one in C++98 | They show that programs in these languages can use the public headers. |
+| CODE-1 | Two functional tests are in C99 and one in C++98 | They show that programs in these languages can use the public headers. |
 | CODE-2 | The backends and tests use `__try`, `__declspec(noinline)` and `__attribute__((noinline))` where their compilers have them | Only structured exception handling catches an access violation on Windows, and a walk must start at a known frame. Standard C has neither. |
 | CODE-2 | The test of a walk in a signal handler uses `__builtin_trap()` without a fallback | The signal must come from an instruction in the function itself. `raise()` would interrupt a function of the C library. |
 | CODE-31 | Results of `fprintf()` and `printf()` for messages of the tests, and of `fclose()` on a file that was only read, are not checked | The exit code is the result of a test, and there is no other place to report that a message was lost. After reading, no data can get lost. The example checks its output, as that is its purpose. |

@@ -97,18 +97,6 @@ function(libunwindtrail_find_itanium_unwinder)
         set(LIBUNWINDTRAIL_HAVE_LSDA OFF)
     endif()
 
-    # On 32-bit ARM the function gives an address for every frame, also for those
-    # without such data, and nothing in the context tells them apart.
-    check_c_source_compiles("
-        #if !defined(__arm__)
-        #error not ARM
-        #endif
-        int main(void) { return 0; }
-    " LIBUNWINDTRAIL_TARGET_IS_ARM)
-    if(LIBUNWINDTRAIL_TARGET_IS_ARM)
-        set(LIBUNWINDTRAIL_HAVE_LSDA OFF)
-    endif()
-
     # GCC's _Unwind_FindEnclosingFunction treats its input as a return
     # address (pc-1); other implementations can use exact addresses.
     # Calibrate with the selected runtime, not a compiler-brand assumption.

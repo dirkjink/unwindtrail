@@ -30,6 +30,7 @@ and LLVM 19.1.7 ([UnwindLevel1.c](https://github.com/llvm/llvm-project/blob/llvm
 | `_Unwind_Backtrace`: length | no limit | an error if the callback continues after 4096 frames; if it stops at the last one, its result counts |
 | `_Unwind_Backtrace`: end of the stack | GCC can report a last frame with the address 0 | such a frame is not reported; an error if it was interrupted, as after a call through a null function pointer |
 | `_Unwind_Backtrace`: no frame, because the caller has no unwind data | LLVM: `_URC_END_OF_STACK` | an error |
+| `_Unwind_Backtrace`: a later frame has no unwind data | `_URC_END_OF_STACK`; GCC on ppc64le: `_URC_NORMAL_STOP` | on Unix `_URC_END_OF_STACK`, on ppc64le with GCC an error |
 | `_Unwind_Backtrace` on 32-bit ARM: result at the end of the stack | GCC: `_URC_FAILURE` (9), as for every other end | `_URC_END_OF_STACK` if there was at least one frame, else `_URC_FATAL_PHASE1_ERROR` |
 | `_Unwind_Backtrace`: no callback | is called, and crashes | an error |
 | [`_Unwind_GetIP`](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-getip.html) | | no difference |

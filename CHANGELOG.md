@@ -19,6 +19,8 @@
   language-specific data and the registers are not available there.
 - New: a test that the public headers work in C99 and C++98. The functional
   tests need a C++ compiler now.
+- New: a test that a program without `unwindtrail::itanium` keeps the `<unwind.h>` of
+  its compiler.
 - New: programs may include `<libunwindtrail/details/platform_config.h>` to find
   out whether the target is supported.
 - New: a test with a backtrace in a signal handler.

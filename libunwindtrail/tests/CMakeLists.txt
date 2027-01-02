@@ -107,11 +107,14 @@ libunwindtrail_tests_add(adapter-gcc SOURCES adapter/driver.c LIBRARIES unwindtr
 # The oldest standards the headers are meant for, C99 and C++98
 # (docs/decisions/0001-adopt-cmake-canonical.md, CMK-6), without the settings of
 # the other tests. MSVC has no switch for them and takes its default.
+# "plain" is the only program that links unwindtrail::unwindtrail alone.
 # -pedantic-errors: otherwise GCC and Clang accept newer syntax as an extension.
-foreach(variant IN ITEMS c99 c99-gcc cxx98 cxx98-gcc)
+foreach(variant IN ITEMS plain c99 c99-gcc cxx98 cxx98-gcc)
   set(test_name libunwindtrail-tests.${variant})
   if(variant MATCHES "^cxx")
     add_executable(${test_name} languages/driver.cpp)
+  elseif(variant STREQUAL "plain")
+    add_executable(${test_name} languages/plain.c)
   else()
     add_executable(${test_name} languages/driver.c)
   endif()
@@ -127,7 +130,11 @@ foreach(variant IN ITEMS c99 c99-gcc cxx98 cxx98-gcc)
   if(variant MATCHES "-gcc$")
     target_compile_definitions(${test_name} PRIVATE LIBUNWINDTRAIL_ITANIUM_GCC)
   endif()
-  target_link_libraries(${test_name} PRIVATE unwindtrail::itanium)
+  if(variant STREQUAL "plain")
+    target_link_libraries(${test_name} PRIVATE unwindtrail::unwindtrail)
+  else()
+    target_link_libraries(${test_name} PRIVATE unwindtrail::itanium)
+  endif()
   libunwindtrail_tests_register(${test_name})
 endforeach()
 
