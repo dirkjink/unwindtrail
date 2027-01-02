@@ -17,17 +17,11 @@
 /// library defines no function with a reserved name. Do not include the
 /// header together with the compiler's own `<unwind.h>`.
 ///
-/// Such programs compile unchanged, but some functions behave differently:
-/// [Differences from
+/// Such programs compile unchanged, unless they rely on the `void *` that GCC
+/// declares as the result of `_Unwind_GetLanguageSpecificData()`. Some
+/// functions behave differently: [Differences from
 /// unwind.h](https://dirkjink.github.io/unwindtrail/differences/).
-///
-/// Define `LIBUNWINDTRAIL_ITANIUM_GCC` before the first include for the
-/// conventions of GCC: a callback that stops the walk gives
-/// `_URC_FATAL_PHASE1_ERROR`, and `_Unwind_GetLanguageSpecificData()` returns
-/// a pointer. With MSVC and clang-cl, there is `_Unwind_GetDataRelBase()` then,
-/// which always gives 0.
 
-#include <libunwindtrail/details/platform_config.h>
 #include <libunwindtrail/libunwindtrail.h>
 
 // The macros have the reserved names of <unwind.h>; that is the purpose of
@@ -72,25 +66,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
-#  if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
-static inline _Unwind_Ptr unwindtrail_itanium_data_base(
-    unwindtrail_context *context) {
-  (void)context;
-  return 0;
-}
-#  endif
-static inline void *unwindtrail_itanium_gcc_lsda(unwindtrail_context *context) {
-  // A cast that C has as well.
-  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
-  return (void *)unwindtrail_get_language_specific_data(context);
-}
-#else
 static inline _Unwind_Ptr unwindtrail_itanium_lsda(
     unwindtrail_context *context) {
   return unwindtrail_get_language_specific_data(context);
 }
-#endif
 static inline _Unwind_Ptr unwindtrail_itanium_ip(unwindtrail_context *context) {
   return unwindtrail_get_ip(context);
 }
@@ -118,27 +97,13 @@ static inline void *unwindtrail_itanium_enclosing(void *pc) {
 #endif
 /// \endcond
 
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
-/// \brief Walks the stack: unwindtrail_backtrace_gcc().
-#  define _Unwind_Backtrace unwindtrail_backtrace_gcc
-/// \brief Language-specific data of a frame, as a `void *`:
-/// unwindtrail_get_language_specific_data().
-#  define _Unwind_GetLanguageSpecificData unwindtrail_itanium_gcc_lsda
-// GCC's SEH backend has no data-relative base and answers 0. Offered only with
-// the library's own backend for Windows, not on top of an <unwind.h>.
-#  if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
-/// \brief Always 0. Only with MSVC and clang-cl.
-#    define _Unwind_GetDataRelBase unwindtrail_itanium_data_base
-#  endif
-#else
-/// \brief Walks the stack: unwindtrail_backtrace(), or
-/// unwindtrail_backtrace_gcc() with `LIBUNWINDTRAIL_ITANIUM_GCC`.
-#  define _Unwind_Backtrace unwindtrail_backtrace
+/// \brief Walks the stack: unwindtrail_backtrace(). If the callback stops the
+/// walk, its result is returned, unlike in GCC.
+#define _Unwind_Backtrace unwindtrail_backtrace
 /// \brief Language-specific data of a frame:
-/// unwindtrail_get_language_specific_data(). The result is an `_Unwind_Ptr`, or
-/// a `void *` with `LIBUNWINDTRAIL_ITANIUM_GCC`.
-#  define _Unwind_GetLanguageSpecificData unwindtrail_itanium_lsda
-#endif
+/// unwindtrail_get_language_specific_data(). The result is an `_Unwind_Ptr`, an
+/// integer; GCC declares a `void *`.
+#define _Unwind_GetLanguageSpecificData unwindtrail_itanium_lsda
 /// \brief Instruction address of a frame: unwindtrail_get_ip().
 #define _Unwind_GetIP unwindtrail_itanium_ip
 /// \brief Instruction address of a frame, and whether that instruction has not

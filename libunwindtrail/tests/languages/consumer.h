@@ -49,10 +49,8 @@ static void consumer_run(void) {
   unsigned count = 0;
   CHECK(unwindtrail_backtrace(consumer_frame, &count) ==
         UNWINDTRAIL_NORMAL_STOP);
-  CHECK(unwindtrail_backtrace_gcc(consumer_frame, &count) ==
-        UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  (void)_Unwind_Backtrace(consumer_frame, &count);
-  CHECK(count == 3);
+  CHECK(_Unwind_Backtrace(consumer_frame, &count) == UNWINDTRAIL_NORMAL_STOP);
+  CHECK(count == 2);
   CHECK(_Unwind_FindEnclosingFunction(NULL) == NULL);
   CHECK(unwindtrail_find_enclosing_function(NULL) == NULL);
   (void)unwindtrail_get_capabilities();

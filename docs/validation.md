@@ -63,8 +63,7 @@ commit and the date.
   with Clang 20.
 
 The unwinder of GCC looks up a function by a return address, not by the
-address itself; the configuration found that out
-(`LIBUNWINDTRAIL_FIND_PC_MODE`).
+address itself; the library finds that out at run time.
 
 Every test with what it checks and why:
 [test evidence](https://dirkjink.github.io/unwindtrail/tests/test-evidence/).

@@ -199,6 +199,38 @@ jobs:
       - name: Configure, build and test
         run: .github/scripts/test-platform.sh
 
+  # Linux on processors without a runner, in QEMU. All tools are packages of
+  # Ubuntu, as in the other jobs.
+  emulated:
+    name: Linux ${{ matrix.target }} (QEMU)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: armhf, packages: g++-arm-linux-gnueabihf libc6-dev-armhf-cross }
+          - { target: i386, packages: g++-i686-linux-gnu libc6-dev-i386-cross }
+          - { target: riscv64, packages: g++-riscv64-linux-gnu libc6-dev-riscv64-cross }
+          - { target: ppc64le, packages: g++-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
+          - { target: ppc64le-clang, packages: clang g++-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
+    env:
+      PACKAGES: ${{ matrix.packages }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        run: .github/scripts/apt-install.sh ninja-build qemu-user $PACKAGES
+
+      - name: Configure, build and test
+        run: .github/scripts/test-cross.sh "$TARGET"
+
   macos:
     name: macOS (${{ matrix.runner }})
     needs: changes
@@ -779,6 +811,7 @@ jobs:
       - layout
       - linux
       - linux-arm64
+      - emulated
       - macos
       - mingw
       - windows

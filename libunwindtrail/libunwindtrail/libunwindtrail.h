@@ -151,9 +151,12 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 /// \par Original
 /// [_Unwind_Backtrace()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html)
 /// \par Differences
-/// - The result of a callback that stops the walk is returned on every system.
-///   The original does so in LLVM; in GCC it returns
-///   `_URC_FATAL_PHASE1_ERROR`, see unwindtrail_backtrace_gcc().
+/// - If the callback stops the walk, the result is that of the callback, on
+///   every system, as in LLVM. GCC behaves differently: there the original
+///   returns `_URC_FATAL_PHASE1_ERROR`, whatever the callback returned, so a
+///   stop looks like an error. A program that compares the result with this
+///   value to find out that its callback stopped must compare it with the
+///   callback's own result here.
 /// - The walk ends with an error if the callback continues after 4096 frames;
 ///   the original has no limit.
 /// - A frame with the address 0 ends the walk and is not reported. GCC can
@@ -165,21 +168,6 @@ LIBUNWINDTRAIL_EXPORT uint32_t unwindtrail_get_capabilities(void);
 ///   Windows, and reports a damaged stack as an error.
 LIBUNWINDTRAIL_EXPORT unwindtrail_reason_code
 unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data);
-
-/// \brief Like unwindtrail_backtrace(), but returns
-/// ::UNWINDTRAIL_FATAL_PHASE1_ERROR if the callback stops the walk, as GCC
-/// does.
-/// \param callback receives each frame
-/// \param user_data is passed to the callback unchanged
-/// \return ::UNWINDTRAIL_END_OF_STACK or ::UNWINDTRAIL_FATAL_PHASE1_ERROR; at
-///   the limit of 4096 frames the latter, whether the callback stops or not
-/// \par Original
-/// [_Unwind_Backtrace()](https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/baselib--unwind-backtrace.html)
-/// \par Differences
-/// Those of unwindtrail_backtrace(), except for the result of a callback that
-/// stops the walk: it is the one of GCC.
-LIBUNWINDTRAIL_EXPORT unwindtrail_reason_code
-unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data);
 
 /// \brief Gives the instruction address of a frame, normally the return
 /// address. To look up the function or line, use the address minus 1; see

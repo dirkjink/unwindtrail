@@ -2,11 +2,11 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Builds and tests the package for targets that need an emulator or a compiler
-# from another server: Linux on armhf, i386, riscv64 and ppc64le (QEMU), Android
-# (the emulator of its SDK), and Intel's icx. A workflow of its own, and not part of
-# the required check "Build", for the same reason as the workflow "BSD": other
-# servers must not block a pull request here.
+# Builds and tests the package for targets that need tools from another server:
+# Android (the emulator of its SDK) and Intel's icx. A workflow of its own, and
+# not part of the required check "Build", for the same reason as the workflow
+# "BSD": other servers must not block a pull request here. Linux on other
+# processors needs only packages of Ubuntu and is part of build.yml.
 
 name: Targets
 
@@ -64,36 +64,6 @@ jobs:
           fi
           echo "code: $code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
-
-  emulated:
-    name: Linux ${{ matrix.target }} (QEMU)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { target: armhf, packages: g++-arm-linux-gnueabihf libc6-dev-armhf-cross }
-          - { target: i386, packages: g++-i686-linux-gnu libc6-dev-i386-cross }
-          - { target: riscv64, packages: g++-riscv64-linux-gnu libc6-dev-riscv64-cross }
-          - { target: ppc64le, packages: g++-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
-          - { target: ppc64le-clang, packages: clang g++-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
-    env:
-      PACKAGES: ${{ matrix.packages }}
-      TARGET: ${{ matrix.target }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install the tools
-        run: .github/scripts/apt-install.sh ninja-build qemu-user $PACKAGES
-
-      - name: Configure, build and test
-        run: .github/scripts/test-cross.sh "$TARGET"
 
   android:
     name: Android x86_64 (emulator)

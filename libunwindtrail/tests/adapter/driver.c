@@ -39,39 +39,25 @@ static _Unwind_Reason_Code stop(struct _Unwind_Context *context, void *data) {
   // Native CFA is not necessarily the architectural SP.
   CHECK(get_gr(context, UNWINDTRAIL_X64_RSP) == 0);
 #endif
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
-  void *(*get_lsda)(struct _Unwind_Context *) = _Unwind_GetLanguageSpecificData;
-  void *lsda = get_lsda(context);
-#  if LIBUNWINDTRAIL_IS(OS_WINDOWS) && LIBUNWINDTRAIL_IS(ABI_MSVC)
-  CHECK(_Unwind_GetDataRelBase(context) == 0);
-#  endif
-  CHECK((uintptr_t)lsda == unwindtrail_get_language_specific_data(context));
-#else
   _Unwind_Ptr (*get_lsda)(struct _Unwind_Context *) =
       _Unwind_GetLanguageSpecificData;
   _Unwind_Ptr lsda = get_lsda(context);
   CHECK(lsda == unwindtrail_get_language_specific_data(context));
-#endif
   return _URC_NORMAL_STOP;
 }
 
 int main(void) {
   // What is tested: the names of <unwind.h> through unwindtrail::itanium,
-  //   with the types that LLVM and, with LIBUNWINDTRAIL_ITANIUM_GCC, GCC on
-  //   Windows declare.
+  //   with the types that LLVM declares.
   // Success criteria: function pointers of the documented types accept every
   //   function, the values equal those of the library's own functions, and a
-  //   stopped walk returns what the chosen compiler documents.
+  //   stopped walk returns the result of the callback.
   // Why it matters: programs written for <unwind.h> must compile unchanged;
   //   a different type or result breaks them.
   unsigned count = 0;
   _Unwind_Trace_Fn fn = stop;
   enum _Unwind_Reason_Code result = _Unwind_Backtrace(fn, &count);
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
-  CHECK(result == _URC_FATAL_PHASE1_ERROR);
-#else
   CHECK(result == _URC_NORMAL_STOP);
-#endif
   CHECK(count == 1);
   return 0;
 }

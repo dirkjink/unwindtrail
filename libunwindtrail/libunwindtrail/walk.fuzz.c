@@ -138,17 +138,13 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       .limit = 16,
       .ordered = true,
   };
-  const unwindtrail_reason_code result =
-      unwindtrail_walk(step, &walk, walk.last_sp, walk.limits, walk.limit,
-                       receive, &walk, UNWINDTRAIL_CALLBACK_PROPAGATE);
+  const unwindtrail_reason_code result = unwindtrail_walk(
+      step, &walk, walk.last_sp, walk.limits, walk.limit, receive, &walk);
   require(walk.delivered != 0 || result == UNWINDTRAIL_FATAL_PHASE1_ERROR);
 
   struct walk pushed = {.input = input, .limit = 16};
-  unwindtrail_push_state state = {.callback = receive,
-                                  .data = &pushed,
-                                  .policy = UNWINDTRAIL_CALLBACK_GCC,
-                                  .skip = 1,
-                                  .limit = pushed.limit};
+  unwindtrail_push_state state = {
+      .callback = receive, .data = &pushed, .skip = 1, .limit = pushed.limit};
   unwindtrail_context frame = {0};
   while (step(&pushed, &frame) == UNWINDTRAIL_STEP_OK &&
          unwindtrail_push_frame(&state, &frame)) {

@@ -18,9 +18,8 @@ relative-base aliases on Unix or with MinGW.
 
 GCC's [unwind-dw2.c](https://github.com/gcc-mirror/gcc/blob/master/libgcc/unwind-dw2.c)
 uses return-PC attribution for _Unwind_FindEnclosingFunction, whereas
-native unwinders may differ. The exact-PC API calibrates against the
-selected runtime at configure time; cross builds without a known mode
-report absence instead of assuming vendor semantics. The full exception,
+native unwinders may differ. The exact-PC API finds out at run time
+what the unwinder does, by looking up a function of its own. The full exception,
 context mutation and registration interfaces remain out of scope. See
 [validation](validation.md) for executed tests.
 
@@ -64,13 +63,13 @@ unwinder has them; where they behave differently is on the page
 | _Unwind_SetIP | Not offered | Mutates real transfer context |
 | _Unwind_GetRegionStart | Available | PE runtime-function fragment; lookup PC separated from actual control PC, unknown = 0 |
 | _Unwind_GetLanguageSpecificData | Native equivalent | Windows handler data; not Itanium/DWARF data. Zero if unavailable; handler not executed |
-| _Unwind_Backtrace (LSB/GCC) | Available | LLVM-style callback result by default, GCC SEH variant explicitly selected |
+| _Unwind_Backtrace (LSB/GCC) | Available | Returns the result of the callback, as LLVM does; GCC returns an error for a stop |
 | _Unwind_GetCFA (extension) | Available, as stack pointer | Cursor RSP, as in LLVM/GCC SEH backtrace; not full SysV DWARF CFA evaluation |
 | _Unwind_GetIPInfo (LSB/GCC) | Available | Real machine-frame flag when RtlVirtualUnwind2 reports it; legacy fallback 0 |
 | _Unwind_FindEnclosingFunction (LSB/GCC) | Available | Exact PC in a valid runtime-function range; no symbols/leaf function extent |
 | _Unwind_Resume_or_Rethrow (LSB/GCC) | Not offered | Real exception continuation |
 | _Unwind_GetTextRelBase (GCC extension) | Not offered | Only Windows had an answer, the base address of the module ([decision 0002](decisions/0002-extent-of-the-api.md)) |
-| _Unwind_GetDataRelBase (GCC extension) | Always 0, as in GCC SEH | Zero in opt-in GCC mode, as GCC SEH does; LLVM does not implement these relative-base operations generically |
+| _Unwind_GetDataRelBase (GCC extension) | Not offered | GCC SEH always gives 0; LLVM does not implement these relative-base operations generically |
 | _Unwind_Find_FDE / _Unwind_Find_registered_FDE / __register_frame family | Not offered | DWARF FDE structure/registration; PE runtime-function entries are not FDEs |
 | _Unwind_Exception / _Unwind_Action / _Unwind_Stop_Fn / personality / __cxa_* | Not offered | Actual EH types and protocols |
 
@@ -81,7 +80,6 @@ equivalents. The other six original Level I functions and the LSB
 exception-resume extension cannot be honestly offered as read-only
 operations. Full Itanium Level I conformance is neither claimed nor a
 goal.
-The GCC mode is not a binary replacement or a complete behavior clone.
 
 ## Deliberate incompatibilities and known limits
 
@@ -92,13 +90,12 @@ The GCC mode is not a binary replacement or a complete behavior clone.
 - The Windows register-preservation set differs from SysV. Historical
   volatile registers are not generally recoverable. GCC SEH's exception
   accessor in the reviewed source only supports its two scratch
-  registers; our GCC mode does not imitate that restriction.
+  registers; this library does not imitate that restriction.
 - GCC SEH in the reviewed snapshot stops when there is no function-table
   entry and can call the callback with IP=0 at the end. This project
   attempts a bounded leaf fallback and suppresses the zero-IP callback.
   Its region and handler data belong to the reported frame, not the
-  previous frame's descriptor. GCC mode only selects the specified
-  callback-result/LSDA/data-relative-base conventions.
+  previous frame's descriptor.
 - RtlVirtualUnwind2 is resolved dynamically (Win11/Server2022+ per Microsoft);
   if absent, older OS support uses RtlVirtualUnwind with weaker safety
   checks and no machine-frame flag. Neither path bypasses the project's

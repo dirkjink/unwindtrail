@@ -17,7 +17,8 @@ Backtraces of the current thread for C and C++, with the unwinder that the
 platform already has: that of the compiler on Linux, Android, macOS, the BSDs
 and with MinGW, and that of Windows with MSVC and clang-cl. The library `libunwindtrail` has the
 same functions everywhere. With the CMake target `unwindtrail::itanium`,
-programs written for `<unwind.h>` compile unchanged, as long as they only
+programs written for `<unwind.h>` compile with at most
+[small changes](docs/differences.md#programs-written-for-gcc), as long as they only
 read the stack.
 
 It does not throw or catch exceptions, does not replace the runtime of the
@@ -65,7 +66,6 @@ to look up the function or line, use the address minus 1, unless
 | Function | `<unwind.h>` | MSVC, clang-cl | Unix, MinGW |
 | --- | --- | --- | --- |
 | `unwindtrail_backtrace` | `_Unwind_Backtrace` | yes | yes |
-| `unwindtrail_backtrace_gcc` | `_Unwind_Backtrace` as in GCC | yes | yes |
 | `unwindtrail_get_ip` | `_Unwind_GetIP` | yes | yes |
 | `unwindtrail_get_ip_info` | `_Unwind_GetIPInfo` | flag only with `RtlVirtualUnwind2` | flag if the unwinder has it |
 | `unwindtrail_get_cfa` | `_Unwind_GetCFA` | stack pointer | if the unwinder has it |
@@ -134,7 +134,6 @@ Options for Unix systems and MinGW:
 | --- | --- |
 | `LIBUNWINDTRAIL_ITANIUM_LIBRARIES` | libraries of the unwinder: `AUTO` tries the default of the compiler, `gcc_s`, `unwind` and `c++abi`; `DEFAULT` only the first; or a list |
 | `LIBUNWINDTRAIL_REQUIRE_IP_INFO` | stop if the unwinder has no `_Unwind_GetIPInfo()` |
-| `LIBUNWINDTRAIL_FIND_PC_MODE` | how the unwinder looks up a function: `AUTO` finds out by running a test, `EXACT`, `RETURN_ADDRESS`, `DISABLED`. A cross build cannot run the test and switches the query off, unless the mode is set |
 | `LIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL` | use none of the optional queries, to test the fallback |
 
 A process should use one unwinder only; do not link a second one. The library is

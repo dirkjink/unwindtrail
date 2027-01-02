@@ -280,30 +280,21 @@ unwindtrail_step_result unwindtrail_x64_step(void *opaque,
   }
 }
 
-// Capture in EACH public entry, not in a helper which has already returned.
-// Both entry points therefore start at their caller (no added frame).
-#define LIBUNWINDTRAIL_BACKTRACE_BODY(policy)                         \
-  if (!callback) {                                                    \
-    return UNWINDTRAIL_FATAL_PHASE1_ERROR;                            \
-  }                                                                   \
-  unwindtrail_x64_state state = {0};                                  \
-  state.unwind2 = unwindtrail_resolve_unwind2();                      \
-  GetCurrentThreadStackLimits(&state.limits.low, &state.limits.high); \
-  RtlCaptureContext(&state.context);                                  \
-  return unwindtrail_walk(unwindtrail_x64_step, &state,               \
-                          (uintptr_t)state.context.Rsp, state.limits, \
-                          UNWINDTRAIL_MAX_FRAMES, callback, user_data, policy)
-
+// Captures the context itself, not in a helper that has already returned. So
+// the walk starts at the caller of this function.
 __declspec(noinline) unwindtrail_reason_code
 unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {
-  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_PROPAGATE);
+  if (!callback) {
+    return UNWINDTRAIL_FATAL_PHASE1_ERROR;
+  }
+  unwindtrail_x64_state state = {0};
+  state.unwind2 = unwindtrail_resolve_unwind2();
+  GetCurrentThreadStackLimits(&state.limits.low, &state.limits.high);
+  RtlCaptureContext(&state.context);
+  return unwindtrail_walk(unwindtrail_x64_step, &state,
+                          (uintptr_t)state.context.Rsp, state.limits,
+                          UNWINDTRAIL_MAX_FRAMES, callback, user_data);
 }
-
-__declspec(noinline) unwindtrail_reason_code
-unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data) {
-  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC);
-}
-#undef LIBUNWINDTRAIL_BACKTRACE_BODY
 
 void *unwindtrail_find_enclosing_function(const void *pc) {
   __try {

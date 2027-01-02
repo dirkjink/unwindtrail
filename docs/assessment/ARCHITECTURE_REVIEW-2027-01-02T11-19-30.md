@@ -141,7 +141,7 @@ Selection: all five commits that added platforms, the one that removed a functio
 
 ## 5. Findings as a checklist
 
-Status of 2027-01-02, added after the review: findings 3 and 4 are done. Only their check marks and the lines "Status" were added for this.
+Status of 2027-01-02, added after the review: findings 1 to 4 are done, questions 5 and 6 are decided. Only the check marks and the lines "Status" were added for this.
 
 ### 🔴 Critical
 
@@ -157,20 +157,22 @@ None.
 
 ### 🟢 Low
 
-- [ ] **1.** [Function lookup — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:100`, `./libunwindtrail/libunwindtrail/itanium/backtrace.c:81`] {Low} {high} {Over-engineering} {Preprocessor & Configuration}
+- [x] **1.** [Function lookup — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:100`, `./libunwindtrail/libunwindtrail/itanium/backtrace.c:81`] {Low} {high} {Over-engineering} {Preprocessor & Configuration}
   - **Short description** — Whether the unwinder looks up an address or the address minus 1 is found out by running a program while CMake configures the library. A cross build without an emulator cannot do that and switches the lookup off.
   - **Justification checked** — Decision 0002 covers the function, not this way of calibrating it. `./docs/abi-audit.md` and the README document the choice to report nothing instead of guessing, and `LIBUNWINDTRAIL_FIND_PC_MODE` is a workaround of one option. The cache key and the rule to use only one unwinder are needed anyway and are not part of the cost.
   - **Cost** — About 45 of 160 lines, a public option with four values, and one extra build in each run of `test-platform.sh`. In the cross builds for aarch64, riscv64 and ppc64le, `unwindtrail_find_enclosing_function()` always gave null, and `unwindtrail_get_region_start()` gave 0 for 5 of 6 examined frames in a recursion. The header names only frames without unwind data as a reason for 0. Builds for Android are normally cross builds as well. The known consumer uses neither function.
   - **Evidence** — E1. `logs/rt_x_src_*.txt` against `logs/rt_x_rt_*.txt`: a probe that looks up its own address at run time gave all answers in the three cross builds and passed all 24 tests on x86-64. A lookup took 61 instead of 18 ns there.
   - **Alternative** — Determine it at run time by comparing the answers for a function of the library at its first and its second byte; or, more cheaply, set the mode for Android. The function has to be an internal one: with a shared library and a program that is not position-independent, the address of the public function can lie in the program, and the probe then failed. macOS, where regions can cover several functions, needs a test of its own.
   - **Reversibility** — Easy before 1.0. Removing the option later would break builds that set it.
+  - **Status** — Done: the library finds it out at run time, with an internal function of its own. `LIBUNWINDTRAIL_FIND_PC_MODE` is removed. 32-bit ARM keeps the path without a lookup, because GCC has none there.
 
-- [ ] **2.** [Merge gate — `./.github/workflows/targets.yml:5`] {Low} {high} {Under-engineering} {Physical Design & Build Topology}
+- [x] **2.** [Merge gate — `./.github/workflows/targets.yml:5`] {Low} {high} {Under-engineering} {Physical Design & Build Topology}
   - **Short description** — The jobs for armhf, i386, riscv64 and ppc64le are not required for a merge. Auto-merge is allowed, so a change that breaks one of these targets can reach `main` unnoticed at first.
   - **Justification checked** — The workflow says that other servers must not block a pull request. That holds for Android and icx, and for the BSDs in their own workflow. The QEMU jobs install only from the archive of Ubuntu, like required jobs in `build.yml`. They also run after each merge and weekly, which limits the damage to a late discovery.
   - **Cost** — Four supported Linux targets, with code of their own for two of them, have no check before a merge. Each job takes 18 to 38 s.
   - **Evidence** — E2. Pull request 16 contained a fix for ppc64le and was merged while its last job for ppc64le was cancelled (run 53230314497). The risk was small: the job had passed on the commit before, and the last commit changed only one line of a script that this job does not run.
   - **Alternative** — Move these jobs into `build.yml`, after the job "Changes". Making them required where they are would block pull requests that change only documentation, because the workflow does not start for those. Resolve finding 3 first.
+  - **Status** — Done: the QEMU jobs are part of `build.yml` and of the required check.
 
 - [x] **3.** [Installation of packages — `./.github/scripts/apt-install.sh`] {Low} {high} {Under-engineering} {Physical Design & Build Topology}
   - **Short description** — The script promises that a stalled server fails one attempt and not the job. Each of three attempts may take 300 s for the update and 900 s for the installation, together 20 minutes, which is the limit of most jobs that use it. So a second attempt has hardly any time, and a third none. For "Format, spelling and submodules" the limit is 10 minutes.
@@ -190,18 +192,20 @@ None.
 
 ### ❔ Open questions
 
-- [ ] **5.** [Limit of a walk — `./libunwindtrail/libunwindtrail/private/walk.h:12`] {Open question} {potentially Medium}
+- [x] **5.** [Limit of a walk — `./libunwindtrail/libunwindtrail/private/walk.h:12`] {Open question} {potentially Medium}
   - **Affected unit/scope** — Every walk, and stacktrail on all its platforms where it uses this library
   - **Unresolved premise** — Whether 4096 frames are enough, and whether the limit is needed on Unix. The code gives damaged data as the reason. On Windows, the stack pointer has to rise with each frame, which already bounds the walk. On Unix, the limit is the only bound in this library. No decision explains the value or why it cannot be set. The behavior itself is documented, and stacktrail has accepted it in its decision 0005.
   - **What is known** — At a recursion depth of 5000, the library stopped after 4096 frames with an error. The unwinder of GCC delivered 5006, and at a depth of 50,000 all 50,006 (`logs/deep.txt`). stacktrail has a note in its API, an entry in its help and a test because of the limit. An endless recursion is a common crash, and there the outermost frames, which show where it began, are missing.
   - **Needed evidence** — Whether a supported unwinder can run endlessly on a damaged stack, and whether users of stacktrail need deeper traces. Then a decision on the value, or on letting the program choose it: its callback can already stop a walk at any time.
   - **Potential impact** — If no unwinder can loop, the limit costs complete traces without a benefit. If one can, a bound is right, and only its value is open.
+  - **Status** — Decided: the limit stays at 4096 (decision 0002). It is needed: on a stack whose frame links to itself, the unwinder of GCC (x86-64) called back 5 million times, until the test stopped it. `design.md` gives this reason.
 
-- [ ] **6.** [GCC mode — `./libunwindtrail/libunwindtrail/itanium.h:75`, `unwindtrail_backtrace_gcc()`] {Open question} {potentially Low}
+- [x] **6.** [GCC mode — `./libunwindtrail/libunwindtrail/itanium.h:75`, `unwindtrail_backtrace_gcc()`] {Open question} {potentially Low}
   - **Affected unit/scope** — A second public walk in both backends, the policy in the core, and `_Unwind_GetDataRelBase`, which always gives 0 and exists only with MSVC and clang-cl
   - **Unresolved premise** — Whether any program depends on the result that GCC gives after a callback stops the walk. No such program was found. stacktrail does not set `LIBUNWINDTRAIL_ITANIUM_GCC`, although decision 0002 counts both walks among the functions it needs "at most". The same decision removed `_Unwind_GetTextRelBase` and does not mention its counterpart.
   - **Needed evidence** — A program that needs the mode, or a sentence in decision 0002 that it stays without one
   - **Potential impact** — Without a need, one public function, six test programs and a parameter of the core serve no one. Removing them is free only before the first release.
+  - **Status** — Decided: the mode is removed (decision 0002).
 
 ## 6. Systemic patterns
 
