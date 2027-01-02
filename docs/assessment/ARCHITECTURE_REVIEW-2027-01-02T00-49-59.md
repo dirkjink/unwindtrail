@@ -185,6 +185,8 @@ Full denotes complete source reading of the named owned unit. The downstream gro
 
 ## 5. Findings as a checklist
 
+Status of 2027-01-02, added after the review: findings 1 and 2 are resolved, the others are open. Only this paragraph, the check marks and the lines "Status" are new. The rest of the report, with its line numbers, describes commit `a4f88ee`.
+
 ### 🔴 Critical
 
 None confirmed.
@@ -195,7 +197,7 @@ None confirmed.
 
 ### 🟡 Medium
 
-- [ ] **1.** [Target admission — `./libunwindtrail/libunwindtrail/details/platform_config.h:144`] {Medium} {high} {Drift} {Library & ABI Boundaries}
+- [x] **1.** [Target admission — `./libunwindtrail/libunwindtrail/details/platform_config.h:144`] {Medium} {high} {Drift} {Library & ABI Boundaries}
   - **Short description** — The header used for the documented fallback decision accepts Linux i386 with Clang although the supported combination is GCC only. The positive test makes that discrepancy part of the expected interface.
   - **Actual structure** — `./README.md:27` narrows the Linux row. Lines 84–94 promise that including the target header succeeds only for the table. The header selects Clang before GNU compatibility macros, recognizes Linux, admits i386 independently of compiler and verifies exactly one processor (lines 34, 66, 144–150, 172–178). `./libunwindtrail/CMakeLists.txt:105` also permits Clang for the native provider family.
   - **Solved problem / justification** — ADR 0001 makes the probe available to clients with a fallback. A syntax test without an SDK is useful for recognizing an architecture. Commit `06092e8c91ad80ebce0e42029748e2bad01fc06d` added i386 support. `./docs/validation.md:12` records Linux i386 with GCC 13. Neither ADR, the design nor validation supersedes the explicit GCC restriction. BSD i386 with Clang has a separate support record.
@@ -203,10 +205,11 @@ None confirmed.
   - **Evidence** — `./libunwindtrail/cmake/libunwindtrail-check-targets.cmake:24` expects Linux and Clang for `i386-linux-gnu`. Lines 85–99 demand successful syntax checking of `./libunwindtrail/libunwindtrail/details/platform_config.test.c:48`. At Stacktrail revision `d8958ba53d7cb91740bb045f64cea69fc50189d1`, `./../stacktrail/CMakeLists.txt:62` through line 88 uses precisely this kind of admission in auto mode. Its pinned `50a089f9ac88ceee6487cacc30f364570bd2259c` has the same i386 condition. The result established here is disagreement in selection policy. A failed downstream link or walk has not been established. Current test execution **unknown**, comparison with the README **outside the check scope**.
   - **Proportionate alternative** — Align the probe and matrix with the documented Linux restriction while preserving BSD behavior, or explicitly broaden support once Linux i386 Clang provider evidence exists.
   - **Reversibility** — No object layout changes. Tightening admission can redirect users of the broader probe to a fallback. Broadening the promise adds ongoing validation. Deferral preserves two opposing acceptance criteria.
+  - **Status (2027-01-02)** — Done in `5ab3769`: the header rejects Linux on i386 with Clang, as the README says, and the matrix expects that. The BSDs are unchanged.
 
 ### 🟢 Low
 
-- [ ] **2.** [Provider probes — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:22`] {Low} {high} {Configuration or build variant} {Preprocessor & Configuration}
+- [x] **2.** [Provider probes — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:22`] {Low} {high} {Configuration or build variant} {Preprocessor & Configuration}
   - **Short description** — The declared same-dialect policy for provider detection is enforced only on one side in standalone configurations.
   - **Actual structure** — The probe requests the strict C23 option and errors for missing declarations. `./libunwindtrail/CMakeLists.txt:56` sets a private language minimum for the production target and inherits the extensions setting. The workspace preset explicitly disables extensions. Standalone callers can retain them.
   - **Solved problem / justification** — Strict executable checks reject undeclared functions. A conservative subset is defensible, but that is a different guarantee from the explicit dialect equality at line 22.
@@ -214,6 +217,7 @@ None confirmed.
   - **Evidence** — Linux GCC 13 Release static, `./build/platform/Release-OFF/CMakeFiles/CMakeConfigureLog.yaml:2489` and line 2517 use `-std=c2x`, `./build/platform/Release-OFF/build.ninja:542` uses `-std=gnu2x`. Android Clang 19 Release shared, `./build/cross/android-Release/CMakeFiles/CMakeConfigureLog.yaml:1720` and line 1757 use `-std=c23`, `./build/cross/android-Release/build.ninja:236` uses `-std=gnu23`. Both historical builds enabled all five features, with biases 1 and 0 respectively (`./build/platform/Release-OFF/libunwindtrail/libunwindtrail/private/itanium_features.h:7` and the Android record above). The differing policies remain visible in HEAD source. Exact HEAD flags **unknown**, dialect comparison **outside the check scope**.
   - **Proportionate alternative** — Use one extension policy for the two private contexts or document and validate deliberately conservative probing while keeping consumer modes independent.
   - **Reversibility** — Local build policy change, requiring reconfiguration and feature comparison on affected toolchains. Deferral retains the extra diagnostic step.
+  - **Status (2027-01-02)** — Done in `5ab3769`: the probes use the standard and the extensions setting of the backend.
 
 - [ ] **3.** [ARM selection — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:97`] {Low} {high} {Structural violation} {Layering & Dependencies}
   - **Short description** — A generated C probe independently tests a compiler target macro to disable LSDA.

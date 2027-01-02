@@ -218,7 +218,7 @@ No file with score 4 or 5 was reviewed incompletely. The review depth refers to 
 
 ## 5. Findings as a checklist
 
-Status of 2027-01-02, added after the analysis: finding 10 is resolved, the others are open. Only this paragraph, the check mark and the line "Status" are new. The rest of the report, with its line numbers, describes commit `a4f88ee`.
+Status of 2027-01-02, added after the analysis: all 10 findings are resolved, and the open question is decided. Only this paragraph, the check marks and the lines "Status" are new. The rest of the report, with its line numbers, describes commit `a4f88ee`.
 
 ### 🔴 Critical
 
@@ -230,7 +230,7 @@ No confirmed findings within the reviewed scope.
 
 ### 🟡 Medium
 
-- [ ] **1.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:81` — Medium · high · Runtime defect · correctness
+- [x] **1.** `./libunwindtrail/libunwindtrail/itanium/backtrace.c:81` — Medium · high · Runtime defect · correctness
   - **Symptom → cause** — A frame without unwind data gets the start of the previous region. The code discards the repeated value only if a separate function lookup is available and fails. Without this capability, line 86 returns the unchecked value.
   - **Violated contract or invariant** — `./libunwindtrail/libunwindtrail/libunwindtrail.h:269` and `./libunwindtrail/libunwindtrail/libunwindtrail.h:282` require the region of this frame, and 0 if tables are missing. `./docs/differences.md:40` and `./CHANGELOG.md:5` confirm this. `./docs/design.md:92` names the dependency on the lookup, but does not permit the region of another function.
   - **Feasible path** — `./libunwindtrail/tests/itanium/without_tables.c:13` calls the public API with a valid callback. The macro `./libunwindtrail/libunwindtrail/itanium/backtrace.c:183` in `./libunwindtrail/libunwindtrail/itanium/backtrace.c:199` sets skip to 1. For the hidden entry, `./libunwindtrail/libunwindtrail/itanium/backtrace.c:167` stores its start S ≠ 0, `./libunwindtrail/libunwindtrail/walk.c:46` consumes skip. At the next valid return address without a Frame Description Entry (FDE), GCC reports S again. `./libunwindtrail/libunwindtrail/itanium/backtrace.c:145` calls the region query. With `repeated=true` and the bit from `./libunwindtrail/libunwindtrail/itanium/backtrace.c:241` missing, the lookup is skipped. Line 151 stores S, `./libunwindtrail/libunwindtrail/walk.c:51` calls the consumer and `./libunwindtrail/libunwindtrail/walk.c:176` returns S. The same applies to the GCC entry in `./libunwindtrail/libunwindtrail/itanium/backtrace.c:204`.
@@ -239,8 +239,9 @@ No confirmed findings within the reviewed scope.
   - **Impact** — The callback can receive the library's own function as the region of its caller. The raw IP is independent of this. No evidence of a crash or of a change to the stack data.
   - **Rating rationale** — Two conditions have to coincide. The API permits both, and the flow of values directly proves the wrong result. The impact stays limited to attribution.
   - **Fix strategy** — For an unconfirmed repetition on affected providers, report an unknown region or conservatively disable the capability. Secure real recursion with proven tables and the variant without lookup separately.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`. Without a lookup, a repeated region counts as not available. That also applies to a recursive call, which cannot be told apart then. With the old code and `LIBUNWINDTRAIL_FIND_PC_MODE=DISABLED`, the test of finding 2 fails.
 
-- [ ] **2.** `./libunwindtrail/tests/itanium/driver.c:321` — Medium · high · Test defect · test quality
+- [x] **2.** `./libunwindtrail/tests/itanium/driver.c:321` — Medium · high · Test defect · test quality
   - **Symptom → cause** — The test ties the check of the region to the optional lookup bit, whose absence triggers no. 1.
   - **Safeguarded behavior** — `./libunwindtrail/tests/itanium/driver.c:337` requires no region for frames without tables. The driver collects it in line 72 and calls the test in line 352.
   - **Misleading case** — With one frame, status END, REGION_START active, FIND_ENCLOSING inactive and `region[0]=S` from no. 1, neither the zero check from line 51 nor the one from line 321 on takes effect. On x86-64, the checks 316–320 pass. Disabling all options in `./.github/scripts/test-platform.sh:42` tests another combination.
@@ -249,8 +250,9 @@ No confirmed findings within the reviewed scope.
   - **Impact** — The wrong public result satisfies all assertions executed in this case.
   - **Rating rationale** — Same severity as no. 1. The skipped comparison is unambiguous irrespective of optimization.
   - **Fix strategy** — Add a case with only the lookup disabled and independently proven absence of the tables. Also check the reported region there when the library offers no function lookup.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`. If the walk ends at the function, its region has to be 0, with or without the lookup. `test-platform.sh` has a build with only the lookup switched off.
 
-- [ ] **3.** `./libunwindtrail/tests/windows/driver.c:267` — Medium · high · Test defect · test quality
+- [x] **3.** `./libunwindtrail/tests/windows/driver.c:267` — Medium · high · Test defect · test quality
   - **Symptom → cause** — The Windows reference comparison searches for two adjacent equal addresses at any position.
   - **Safeguarded behavior** — `./libunwindtrail/tests/windows/driver.c:264` requires a common suffix of at least two return addresses, line 284 common outer frames.
   - **Misleading case** — The sequence A,B,C,D and the reference X,B,C,E with D ≠ E pass at i=j=1. Different outer frames go undetected. A premature end after C would be sufficient as well.
@@ -259,8 +261,9 @@ No confirmed findings within the reviewed scope.
   - **Impact** — A stack reported as complete, but shortened or falsified on the outside, can pass the comparison.
   - **Rating rationale** — The reference test is the direct cross-check of the real Windows stack. The loops accept the counterexample deterministically.
   - **Fix strategy** — Compare from the outer end of both recordings and assess possible capacity limits separately.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`: the comparison starts at the outermost frame. Only the syntax was checked here; the test runs in CI, with MSVC and clang-cl.
 
-- [ ] **4.** `./libunwindtrail/tests/windows/driver.c:144` — Medium · high · Test defect · test quality
+- [x] **4.** `./libunwindtrail/tests/windows/driver.c:144` — Medium · high · Test defect · test quality
   - **Symptom → cause** — The artificial exception code is always passed on by the internal access filter. So the position of the guard boundary stays unchecked.
   - **Safeguarded behavior** — According to `./docs/design.md:15` and `./libunwindtrail/libunwindtrail/windows/backtrace.c:20`, access exceptions of the user callback must reach the caller as well. Today, `./libunwindtrail/libunwindtrail/walk.c:51` is correctly outside the step protection in `./libunwindtrail/libunwindtrail/windows/backtrace.c:276`.
   - **Misleading case** — If the same protection mistakenly enclosed the callback too, `./libunwindtrail/libunwindtrail/windows/backtrace.c:22` would still choose CONTINUE_SEARCH for 0xe1234567. The outer handler in `./libunwindtrail/tests/windows/driver.c:157` would still set handled. In this counter-case, an EXCEPTION_ACCESS_VIOLATION reported by the callback would be caught. The separate interruption test triggers its exception before the recording (line 174).
@@ -269,8 +272,9 @@ No confirmed findings within the reviewed scope.
   - **Impact** — A regression of the SEH boundary could disguise a user error as a walk error and pass the test.
   - **Rating rationale** — The guard boundary is explicitly promised. The existing code value certainly does not distinguish the two arrangements.
   - **Fix strategy** — In addition, raise in the callback, in a controlled way, an exception code that the inner filter handles, and verify that it arrives at the outer handler.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`. The callback also raises the two exceptions that the library catches itself. Only the syntax was checked here, as for finding 3.
 
-- [ ] **5.** `./libunwindtrail/libunwindtrail/walk.fuzz.c:113` — Medium · high · Test defect · test quality
+- [x] **5.** `./libunwindtrail/libunwindtrail/walk.fuzz.c:113` — Medium · high · Test defect · test quality
   - **Symptom → cause** — The fuzz check computes the remaining size without first establishing the upper address bound.
   - **Safeguarded behavior** — `./libunwindtrail/libunwindtrail/walk.fuzz.c:120` requires accepted read intervals to lie within the bounds. Production checks this correctly in `./libunwindtrail/libunwindtrail/walk.c:99` and `./libunwindtrail/libunwindtrail/walk.c:106`.
   - **Misleading case** — LP64, 24 input bytes as base=0x1000, pc=0x1010, rva[0]=0x18, rva[1]=8. The aligned address 0x1018 is beyond high. If the code under test lost the upper bound in the SP check, the unsigned subtraction would give 2⁶⁴−8 both in the code under test and in the test. The lower bound and the size comparison would be true. The separate function test of the RVAs does not take effect because 0x18 ≥ 8. The second decoder of the same input sees 0x1000000000000010 in the first IP word and 0x1800000000000010 as SP, so the ordered walk stops before the callback.
@@ -279,8 +283,9 @@ No confirmed findings within the reviewed scope.
   - **Impact** — A slot accepted beyond the upper end can satisfy the claimed invariant. The fixed bounds in `./libunwindtrail/libunwindtrail/walk.test.c:217` check other examples.
   - **Rating rationale** — An essential part of the bounds test relies on the same precondition as the code under test. The concrete result follows from the unsigned operands.
   - **Fix strategy** — Check the order of both bounds and the position of the start address independently before the subtraction. Add an aligned slot directly above the bound as a regression.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`, with the example as a new input of the corpus and a case in `walk.test.c`. Both tests fail if the upper limit is not checked.
 
-- [ ] **6.** `./libunwindtrail/tests/support/itanium_system.h:91` — Medium · high · Coverage gap · test quality
+- [x] **6.** `./libunwindtrail/tests/support/itanium_system.h:91` — Medium · high · Coverage gap · test quality
   - **Symptom → cause** — The thread tests each start four workers and then wait for them. No checkpoint proves that two recordings were active at the same time.
   - **Risk path** — `./libunwindtrail/libunwindtrail/itanium/backtrace.c:187` and `./libunwindtrail/libunwindtrail/windows/backtrace.c:289` must keep state and user data separate with overlapping callbacks as well (`./docs/design.md:104`).
   - **Search scope** — `./libunwindtrail/tests/` without upstream, `./libunwindtrail/libunwindtrail/` and CTest registration. Search for thread_entry, test_threads, test_run_threads, barrier, pthread_create, CreateThread and nested up to `./libunwindtrail/tests/itanium/driver.c:213`, `./libunwindtrail/tests/support/itanium_system.h:114` and `./libunwindtrail/tests/windows/driver.c:246`.
@@ -289,8 +294,9 @@ No confirmed findings within the reviewed scope.
   - **Impact** — Proof of a separation of overlapping recordings is missing. No production race derived from this.
   - **Rating rationale** — The states examined belong to both main entries. The missing coordination is directly visible; there is no measurement of how often execution is serial.
   - **Fix strategy** — Coordinate two simultaneously active callbacks with a bounded waiting time, and check different user data and expected results per worker.
+  - **Status (2027-01-02)** — Closed in `5ab3769`. In each round, all four threads are inside a callback at the same time, and each stops at another frame. The test for `itanium/` fails if the walks share their state; the one for Windows was only checked for its syntax.
 
-- [ ] **7.** `./libunwindtrail/libunwindtrail/details/platform_config.h:162` — Medium · high · Maintainability risk · build & portability
+- [x] **7.** `./libunwindtrail/libunwindtrail/details/platform_config.h:162` — Medium · high · Maintainability risk · build & portability
   - **Symptom → cause** — The public include probe can accept more platform combinations than the support table names. Individual CPU rules and the list of operating systems are maintained independently.
   - **Locations** — `./README.md:25`, `./README.md:84–94` and `./README.md:157`, `./libunwindtrail/libunwindtrail/details/platform_config.h:8`, `./libunwindtrail/libunwindtrail/details/platform_config.h:29`, `./libunwindtrail/libunwindtrail/details/platform_config.h:71`, `./libunwindtrail/libunwindtrail/details/platform_config.h:96`, `./libunwindtrail/libunwindtrail/details/platform_config.h:162–175`, `./libunwindtrail/cmake/libunwindtrail-check-targets.cmake:22` and `./docs/stacktrail.md:29`. The public probe is explicitly provided for by `./docs/decisions/0001-adopt-cmake-canonical.md:38`.
   - **Mechanism** — For Clang with Linux and Android macros, RISC-V and LP64, exactly one OS flag for Android and exactly one CPU flag for riscv64 result. The ABI check requires no Windows ABI flag here. All sums fit, although only x86-64 and arm64 are named for Android. Likewise, line 144 accepts i386 on Linux irrespective of the compiler. The Clang syntax matrix explicitly expects this last combination to be positive (line 24), the README limits it to GCC.
@@ -298,10 +304,11 @@ No confirmed findings within the reviewed scope.
   - **Impact** — A consumer that decides between the library and an alternative based on the probe gets a positive signal outside the promised matrix for such constellations. New ports require changes in three separate places.
   - **Rating rationale** — The deviation is proven by the conditions, and the probe has a documented use. Effects are limited to the choice of target.
   - **Fix strategy** — Define the meaning of the probe unambiguously and align supported combinations in header, test matrix and documentation together. Also check unsupported combinations of two features that are each known on their own.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`. The header accepts only the combinations in the table of the README, and the matrix of targets checks combinations that are not supported.
 
 ### 🟢 Low
 
-- [ ] **8.** `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:24` — Low · high · Maintainability risk · build & portability
+- [x] **8.** `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:24` — Low · high · Maintainability risk · build & portability
   - **Symptom → cause** — The setting for the language standard is among the general compiler options of the check. A later standard option can override it.
   - **Locations** — `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:22`, `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:44`, `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:47`, `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:75` and `./libunwindtrail/cmake/libunwindtrail-itanium-unwinder.cmake:137`, `./libunwindtrail/CMakeLists.txt:62` and `./CMakePresets.policy.json:20`. `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5140` as well as `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5172`, `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5204`, `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5236`, `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5268`, `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5300`, `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5332` and `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/CMakeFiles/CMakeConfigureLog.yaml:5370` versus `./build/platforms/LIBUNWINDTRAIL_PLATFORM-itanium/compile_commands.json:10`.
   - **Mechanism** — Eight logged GCC 13.3 probes carry `-std=c2x` first and `-std=c17` last. The backend carries only `-std=c2x`. The check keys do not take the language standard option that finally takes effect into account. If a header changes the visible declarations by dialect, configuration and compilation can diverge.
@@ -309,8 +316,9 @@ No confirmed findings within the reviewed scope.
   - **Impact** — The claimed equality of dialects does not hold in the evidence. No wrong feature decision proven for the GCC declarations at hand.
   - **Rating rationale** — The order is directly proven. A functional difference depends on later changes to headers or toolchains.
   - **Fix strategy** — Set the desired standard and extension mode for the check targets through CMake as well, and take the settings that matter for the probes into account in the cache.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`. CMake sets the standard and the extensions for the probes as for the backend; the log of a configuration with and without extensions shows the same option for both.
 
-- [ ] **9.** `./libunwindtrail/tests/itanium/driver.c:268` — Low · high · Maintainability risk · test quality
+- [x] **9.** `./libunwindtrail/tests/itanium/driver.c:268` — Low · high · Maintainability risk · test quality
   - **Symptom → cause** — The signal test installs three handlers without saving earlier dispositions or restoring them on leaving.
   - **Locations** — `./libunwindtrail/tests/itanium/driver.c:243`, `./libunwindtrail/tests/itanium/driver.c:248–251`, `./libunwindtrail/tests/itanium/driver.c:260–271`, `./libunwindtrail/tests/itanium/driver.c:289–291` and `./libunwindtrail/tests/itanium/driver.c:349–352`.
   - **Mechanism** — After the return from test_signal, test_without_tables follows in the same process. A later SIGILL, SIGTRAP or SIGABRT still reaches on_trap. When the recording there returns, siglongjmp would jump into a function that has ended. The static buffer object does not extend the lifetime of the jump target. See POSIX.1-2017, DESCRIPTION of [siglongjmp](https://man7.org/linux/man-pages/man3/siglongjmp.3p.html) and [longjmp](https://man7.org/linux/man-pages/man3/longjmp.3p.html) respectively.
@@ -318,6 +326,7 @@ No confirmed findings within the reviewed scope.
   - **Impact** — Subsequent tests inherit the handling of the trap test. Another such signal threatens an invalid jump back, which makes the original error harder to diagnose.
   - **Rating rationale** — The surviving handlers are visible. Another signal is not intended for the regular following test, and CTest separates the programs.
   - **Fix strategy** — Restore dispositions on all return paths and keep the handlers active only while the jump target is valid, or isolate the signal attempt in a process of its own.
+  - **Status (2027-01-02)** — Fixed in `5ab3769`. The handlers are installed only while the target of the jump is valid, and the previous ones are restored before any other check.
 
 - [x] **10.** `./libunwindtrail/tests/example/driver.c:17` — Low · high · Test defect · test quality
   - **Symptom → cause** — The test counts the attempt to print, ignores the return value and checks no final write status.
@@ -332,10 +341,11 @@ No confirmed findings within the reviewed scope.
 
 ### ❔ Open questions
 
-- [ ] **11.** `./libunwindtrail/libunwindtrail/walk.c:65` — Potentially Medium · Open question · error handling
+- [x] **11.** `./libunwindtrail/libunwindtrail/walk.c:65` — Potentially Medium · Open question · error handling
   - **Missing premise** — After a valid public entry without a visible frame, can a supported provider deliver a normal null-IP marker, or can the first Windows step regularly end with STEP_END? `./libunwindtrail/libunwindtrail/libunwindtrail.h:144` requires an error if zero frames are reported. The Itanium check `./libunwindtrail/libunwindtrail/itanium/backtrace.c:109` does reject an empty native end, but the stop status stored at `./libunwindtrail/libunwindtrail/walk.c:36` would take precedence. Windows passes STEP_END on directly as the end through `./libunwindtrail/libunwindtrail/windows/backtrace.c:252` and `./libunwindtrail/libunwindtrail/walk.c:124`.
   - **Missing evidence** — A guaranteed provider order, or a reproducible sequence from a supported public call with a valid stack. `./libunwindtrail/libunwindtrail/walk.test.c:205` and `./libunwindtrail/libunwindtrail/push.test.c:83` prove only the behavior of the private functions. A missing table alone does not prove a null-IP marker.
   - **Potential impact if confirmed** — The consumer could take an empty trace for one that ended regularly. The mere absence of further native callbacks without a marker is already handled correctly on Itanium.
+  - **Status (2027-01-02)** — Decided in `5ab3769`: a walk without any frame is an error in the core, whatever the unwinder reports. Whether a supported unwinder gets there remains unknown.
 
 ## 6. Systemic patterns
 
