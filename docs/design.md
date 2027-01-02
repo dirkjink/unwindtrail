@@ -47,8 +47,8 @@ a walk; the library cannot guarantee recovery from arbitrary corruption.
    Commit the updated cursor only after validation; zero IP is an end
    marker and not delivered to the callback. In a machine frame it is an
    error: a call through a null function pointer.
-7. Snapshot nonvolatile integer registers, IP, cursor SP, region start and
-   metadata image base. The callback may request an early stop under
+7. Snapshot nonvolatile integer registers, IP, cursor SP and region start.
+   The callback may request an early stop under
    either callback-result convention; a hard frame limit prevents
    unbounded work.
 8. If the callback asks for language-specific data, look up the *same*

@@ -116,10 +116,9 @@ The GCC mode is not a binary replacement or a complete behavior clone.
   its lifetime after module unmapping.
 - No SEH/catch interaction, cross-module exception propagation, handler
   invocation, stack mutation, remote unwind, support for Windows x86, or symbol
-  resolution; Windows on ARM only with MinGW. Stacktrail integration against its actual current source
-  is still outstanding for the complete MSVC build. See
-  [Stacktrail integration audit](stacktrail.md) for the
-  source review and the isolated consumer regression tests.
+  resolution; Windows on ARM only with MinGW. stacktrail itself does not support
+  MSVC; with it, only the files of stacktrail that walk the stack are tested
+  here. See [Use by stacktrail](stacktrail.md).
 
 ## Verification
 

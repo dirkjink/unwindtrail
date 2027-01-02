@@ -9,7 +9,7 @@ library offers and how to build it is in the
 | --- | --- |
 | [Design](design.md) | how the backends for Unix and Windows work |
 | [Differences from `<unwind.h>`](differences.md) | where the functions behave differently from their originals in GCC and LLVM |
-| [Use by stacktrail](stacktrail.md) | what stacktrail needs from `<unwind.h>`, and the patch for it |
+| [Use by stacktrail](stacktrail.md) | what stacktrail needs from `<unwind.h>`, and how it is tested here |
 | [ABI audit](abi-audit.md) | every function of `<unwind.h>`, and what the library offers of it |
 | [Validation](validation.md) | what was tested, and where |
 | [Decision 0001](decisions/0001-adopt-cmake-canonical.md) | why the project follows a template, and where it differs |
