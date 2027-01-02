@@ -16,8 +16,8 @@ on:
   # main is checked at night and not on every push, like in build.yml. On
   # Mondays also without a new commit: the packages of the systems change on their own.
   schedule:
-    - cron: "47 3 * * 0,2-6"
-    - cron: "47 3 * * 1" # the job "Changes" compares this text
+    - cron: "17 21 * * 0,2-6"
+    - cron: "17 21 * * 1" # the job "Changes" compares this text
   workflow_dispatch:
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           code=true
-          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" != "47 3 * * 1" ] \
+          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" != "17 21 * * 1" ] \
             && [ "$(.github/scripts/already-checked.sh bsd.yml)" = true ]; then
             echo "This commit was already checked."
             code=false

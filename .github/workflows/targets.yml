@@ -16,8 +16,8 @@ on:
   # main is checked at night and not on every push, like in build.yml. On
   # Mondays also without a new commit: compilers and images change on their own.
   schedule:
-    - cron: "17 3 * * 0,2-6"
-    - cron: "17 3 * * 1" # the job "Changes" compares this text
+    - cron: "47 20 * * 0,2-6"
+    - cron: "47 20 * * 1" # the job "Changes" compares this text
   workflow_dispatch:
 
 permissions:
@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           code=true
-          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" != "17 3 * * 1" ] \
+          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" != "47 20 * * 1" ] \
             && [ "$(.github/scripts/already-checked.sh targets.yml)" = true ]; then
             echo "This commit was already checked."
             code=false

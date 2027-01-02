@@ -31,14 +31,15 @@ on:
   pull_request:
   # main is checked at night and not on every push, so that its runs do not
   # compete with pull requests for runners. A night without a new commit skips
-  # the jobs that build, test or scan (job "Changes"). GitHub uses UTC.
-  # On Mondays everything runs, so that a change outside the repository surfaces even when
+  # the jobs that build, test or scan (job "Changes"). GitHub uses UTC and
+  # starts scheduled runs up to half a day late, mostly about 7 hours: hence
+  # the evening. On Mondays everything runs, so that a change outside the repository surfaces even when
   # nothing was committed: a newly published advisory for a dependency, a
   # new runner image, compiler or CMake release, or a vcpkg package that no
   # longer builds from the binary cache.
   schedule:
-    - cron: "17 2 * * 0,2-6"
-    - cron: "17 2 * * 1" # the job "Changes" compares this text
+    - cron: "17 20 * * 0,2-6"
+    - cron: "17 20 * * 1" # the job "Changes" compares this text
   workflow_dispatch:
 
 permissions:
@@ -92,8 +93,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           code=true
-          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" != "17 2 * * 1" ] \
-            && [ "$(.github/scripts/already-checked.sh build.yml)" = true ]; then
+          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" != "17 20 * * 1" ] \
+            && [ "$(.github/scripts/already-checked.sh build.yml Build)" = true ]; then
             echo "This commit was already checked."
             code=false
           fi
