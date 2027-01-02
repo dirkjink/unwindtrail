@@ -218,6 +218,8 @@ No file with score 4 or 5 was reviewed incompletely. The review depth refers to 
 
 ## 5. Findings as a checklist
 
+Status of 2027-01-02, added after the analysis: finding 10 is resolved, the others are open. Only this paragraph, the check mark and the line "Status" are new. The rest of the report, with its line numbers, describes commit `a4f88ee`.
+
 ### 🔴 Critical
 
 No confirmed findings within the reviewed scope.
@@ -317,7 +319,7 @@ No confirmed findings within the reviewed scope.
   - **Rating rationale** — The surviving handlers are visible. Another signal is not intended for the regular following test, and CTest separates the programs.
   - **Fix strategy** — Restore dispositions on all return paths and keep the handlers active only while the jump target is valid, or isolate the signal attempt in a process of its own.
 
-- [ ] **10.** `./libunwindtrail/tests/example/driver.c:17` — Low · high · Test defect · test quality
+- [x] **10.** `./libunwindtrail/tests/example/driver.c:17` — Low · high · Test defect · test quality
   - **Symptom → cause** — The test counts the attempt to print, ignores the return value and checks no final write status.
   - **Safeguarded behavior** — `./libunwindtrail/tests/example/driver.c:23` requires at least one printed frame line and a permitted end.
   - **Misleading case** — With a valid recording and a full output target, the very first print can already fail. The evaluation of the arguments increments count anyway. With a buffered error after main, the success result was likewise already determined. Lines 30–33 accept count greater than 0 and END or NORMAL_STOP.
@@ -326,6 +328,7 @@ No confirmed findings within the reviewed scope.
   - **Impact** — The example can report success without a single line written successfully.
   - **Rating rationale** — Limited to the example test with output errors. No condition takes the write status into account.
   - **Fix strategy** — Take output errors and errors of the final flush into account in the test result, or check the lines actually printed in the test driver.
+  - **Status (2027-01-02)** — Fixed in `53d6ecb`. The example checks the stream after the walk, with a final flush, and ends with 1 after an error; confirmed with `/dev/full`.
 
 ### ❔ Open questions
 
