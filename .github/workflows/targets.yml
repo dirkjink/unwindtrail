@@ -45,6 +45,7 @@ jobs:
           - { target: i386, packages: g++-i686-linux-gnu libc6-dev-i386-cross }
           - { target: riscv64, packages: g++-riscv64-linux-gnu libc6-dev-riscv64-cross }
           - { target: ppc64le, packages: g++-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
+          - { target: ppc64le-clang, packages: clang g++-powerpc64le-linux-gnu libc6-dev-ppc64el-cross }
     env:
       PACKAGES: ${{ matrix.packages }}
       TARGET: ${{ matrix.target }}

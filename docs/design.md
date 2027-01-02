@@ -82,7 +82,7 @@ that processor, which the library does not support.
    _Unwind_Backtrace directly. The first native callback corresponds to
    the public entry, which is hidden. No additional helper is visible.
 3. Translate native IP/IPInfo into a borrowed prefixed context. Record
-   the provider's CFA and region if available. LSDA is queried lazily
+   the unwinder's CFA and region if available. LSDA is queried lazily
    using the native callback context, valid only during that callback.
    For x86-64 only RIP is reliably reported as a general-register ID.
    With GCC for MinGW, _Unwind_GetRegionStart and
@@ -102,9 +102,9 @@ that processor, which the library does not support.
 4. The push core hides the wrapper and zero-IP terminal markers,
    rejects a return PC that would normalize to zero, caps delivered
    frames at 4,096, and stores the user callback's reason independently
-   of the native provider's return-code mapping. Nested capture and
+   of the native unwinder's return-code mapping. Nested capture and
    simultaneous threads use only local state.
-5. Native provider errors lead to a fatal phase-1 result, unless an
+5. Errors of the native unwinder lead to a fatal phase-1 result, unless an
    already recorded user stop or terminal marker takes precedence.
    LLVM's unwinder reports an error as the end of the stack, and both do so at
    code without unwind data. The backend cannot tell these apart, except for a
@@ -115,10 +115,10 @@ that processor, which the library does not support.
    No further callbacks are delivered after stop. Return-IP adjustment
    is solely the consumer's responsibility.
 6. Optional enclosing lookup uses the calibrated exact-PC adjustment;
-   an absent or uncalibrated provider yields NULL. Native unwinder
+   without a lookup, or without its calibration, it yields NULL. Native unwinder
    internals own metadata discovery/progression and memory safety.
    The Windows monotonic-SP and stack-bound checks are deliberately
-   not imposed on the native provider's CFA (which is not always SP).
+   not imposed on the native unwinder's CFA (which is not always SP).
 
 The backend does not manufacture reliable register values, promise
 to recover every frame, or perform a native unwinder's exception phases.

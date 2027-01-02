@@ -9,13 +9,15 @@
 # - armhf, i386, riscv64, ppc64le: Linux, with GCC's cross compiler and QEMU's user mode
 #   (Ubuntu: g++-arm-linux-gnueabihf, g++-i686-linux-gnu, g++-riscv64-linux-gnu or
 #   g++-powerpc64le-linux-gnu, and qemu-user);
+# - ppc64le-clang: the same with Clang, which uses the libraries of the cross
+#   compiler. Clang leaves padding unset that GCC clears;
 # - android: the NDK in ANDROID_NDK_ROOT and the device or emulator that adb
 #   is connected to. The ABI is x86_64, unless ANDROID_ABI names another.
 #
 # CMake runs the tests, and the programs with which it examines the unwinder,
 # through CMAKE_CROSSCOMPILING_EMULATOR.
 #
-# Usage: .github/scripts/test-cross.sh armhf|i386|riscv64|ppc64le|android
+# Usage: .github/scripts/test-cross.sh armhf|i386|riscv64|ppc64le|ppc64le-clang|android
 
 set -euo pipefail
 
@@ -30,6 +32,12 @@ case "${1:-}" in
   i386) linux i686 i686-linux-gnu qemu-i386 ;;
   riscv64) linux riscv64 riscv64-linux-gnu qemu-riscv64 ;;
   ppc64le) linux ppc64le powerpc64le-linux-gnu qemu-ppc64le ;;
+  ppc64le-clang)
+    linux ppc64le powerpc64le-linux-gnu qemu-ppc64le
+    target+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      -DCMAKE_C_COMPILER_TARGET=powerpc64le-linux-gnu
+      -DCMAKE_CXX_COMPILER_TARGET=powerpc64le-linux-gnu)
+    ;;
   android)
     : "${ANDROID_NDK_ROOT:?ANDROID_NDK_ROOT is not set}"
     target=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake"
@@ -37,7 +45,7 @@ case "${1:-}" in
       "-DCMAKE_CROSSCOMPILING_EMULATOR=$PWD/.github/scripts/android-run.sh")
     ;;
   *)
-    echo "usage: $0 armhf|i386|riscv64|ppc64le|android" >&2
+    echo "usage: $0 armhf|i386|riscv64|ppc64le|ppc64le-clang|android" >&2
     exit 2
     ;;
 esac
