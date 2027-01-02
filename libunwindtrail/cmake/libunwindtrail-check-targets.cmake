@@ -62,6 +62,8 @@ set(targets
   "android-x86|i686-linux-android24||error: unsupported processor"
   "windows-x86|i686-pc-windows-msvc||error: unsupported processor"
   "windows-mingw-x86|i686-w64-mingw32||error: unsupported processor"
+  "linux-armel|arm-linux-gnueabi||error: unsupported processor"
+  "linux-arm64-big-endian|aarch64_be-linux-gnu||error: unsupported processor"
   "linux-armeb|armeb-linux-gnueabihf||error: unsupported processor"
   "android-arm|armv7a-linux-androideabi24||error: unsupported processor"
   "haiku|x86_64-unknown-haiku||error: unsupported operating system"

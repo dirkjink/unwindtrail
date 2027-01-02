@@ -8,7 +8,8 @@
 # arm64, macOS, the BSDs, MinGW in a shell of MSYS2, Linux with icx): Debug and Release, static and shared, each with the
 # functional tests against the installation, once without the optional queries of
 # the unwinder, and once without the lookup of functions only, as in a cross
-# build. POSIX sh: the BSDs have no bash.
+# build. Then checks that the flags of a build do not confuse the detection of
+# the unwinder. POSIX sh: the BSDs have no bash.
 #
 # Usage: .github/scripts/test-platform.sh
 
@@ -42,4 +43,15 @@ for config in Debug Release; do
 done
 run "$root/no-optional" -DCMAKE_BUILD_TYPE=Debug -DLIBUNWINDTRAIL_ITANIUM_DISABLE_OPTIONAL=ON
 run "$root/no-lookup" -DCMAKE_BUILD_TYPE=Release -DLIBUNWINDTRAIL_FIND_PC_MODE=DISABLED
+
+# Flags that only cause warnings must not change what CMake finds: a cast that
+# GCC reports, and -L, which Clang does not use when it compiles.
+echo "== $root/flags"
+features=libunwindtrail/libunwindtrail/private/itanium_features.h
+cmake --fresh -S . -B "$root/flags" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_C_FLAGS=$flags -Wbad-function-cast -L."
+cmake -E compare_files "$root/Release-OFF/$features" "$root/flags/$features"
+# Other linker flags can select another unwinder: the same tree must ask again.
+cmake -S . -B "$root/flags" -DCMAKE_EXE_LINKER_FLAGS=-L. >"$root/flags/again.log"
+grep -q 'Performing Test LIBUNWINDTRAIL_LINK_' "$root/flags/again.log"
 echo "platform: ok"
