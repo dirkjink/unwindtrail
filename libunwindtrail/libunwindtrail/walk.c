@@ -9,12 +9,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-static unwindtrail_reason_code map_callback(
-    unwindtrail_reason_code reason, unwindtrail_callback_policy policy) {
-  return policy == UNWINDTRAIL_CALLBACK_GCC ? UNWINDTRAIL_FATAL_PHASE1_ERROR
-                                            : reason;
-}
-
 static bool push_stop(unwindtrail_push_state *state,
                       unwindtrail_reason_code reason) {
   state->stopped = true;
@@ -50,7 +44,7 @@ bool unwindtrail_push_frame(unwindtrail_push_state *state,
   ++state->delivered;
   const unwindtrail_reason_code reason = state->callback(frame, state->data);
   if (reason != UNWINDTRAIL_NO_REASON) {
-    return push_stop(state, map_callback(reason, state->policy));
+    return push_stop(state, reason);
   }
   // A hard ceiling bounds work even if corrupted data keeps progressing.
   // Do not silently report a complete trace at the ceiling.
@@ -111,17 +105,17 @@ bool unwindtrail_valid_stack_read(unwindtrail_limits limits, uintptr_t address,
   return unwindtrail_valid_sp(limits, address) && size <= limits.high - address;
 }
 
-unwindtrail_reason_code unwindtrail_walk(
-    unwindtrail_step_fn step, void *state, uintptr_t initial_sp,
-    unwindtrail_limits limits, size_t max_frames, unwindtrail_trace_fn callback,
-    void *data, unwindtrail_callback_policy policy) {
+unwindtrail_reason_code unwindtrail_walk(unwindtrail_step_fn step, void *state,
+                                         uintptr_t initial_sp,
+                                         unwindtrail_limits limits,
+                                         size_t max_frames,
+                                         unwindtrail_trace_fn callback,
+                                         void *data) {
   if (!unwindtrail_valid_sp(limits, initial_sp)) {
     return UNWINDTRAIL_FATAL_PHASE1_ERROR;
   }
-  unwindtrail_push_state push = {.callback = callback,
-                                 .data = data,
-                                 .policy = policy,
-                                 .limit = max_frames};
+  unwindtrail_push_state push = {
+      .callback = callback, .data = data, .limit = max_frames};
   uintptr_t previous_sp = initial_sp;
   for (;;) {
     unwindtrail_context frame = {0};

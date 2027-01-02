@@ -65,22 +65,16 @@ static unwindtrail_step_result step(void *opaque, unwindtrail_context *out) {
 }
 
 static unwindtrail_reason_code capture(unwindtrail_trace_fn callback,
-                                       void *data,
-                                       unwindtrail_callback_policy policy) {
+                                       void *data) {
   last_reason =
       unwindtrail_walk(step, NULL, 0x1000, (unwindtrail_limits){0x1000, 0x2000},
-                       UNWINDTRAIL_MAX_FRAMES, callback, data, policy);
+                       UNWINDTRAIL_MAX_FRAMES, callback, data);
   return last_reason;
 }
 
 unwindtrail_reason_code unwindtrail_backtrace(unwindtrail_trace_fn callback,
                                               void *user_data) {
-  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_PROPAGATE);
-}
-
-unwindtrail_reason_code unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback,
-                                                  void *user_data) {
-  return capture(callback, user_data, UNWINDTRAIL_CALLBACK_GCC);
+  return capture(callback, user_data);
 }
 
 typedef struct result {
@@ -114,14 +108,6 @@ static void error(void *opaque, const char *message, int code) {
   r->error_code = code;
 }
 
-static void check_stop(void) {
-#if defined(LIBUNWINDTRAIL_ITANIUM_GCC)
-  CHECK(last_reason == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-#else
-  CHECK(last_reason == UNWINDTRAIL_END_OF_STACK);
-#endif
-}
-
 static void test_simple(void) {
   RESET(normal, UNWINDTRAIL_STEP_END);
   result r = {0};
@@ -144,7 +130,7 @@ static void test_simple(void) {
   r = (result){.stop_at = 1, .stop_value = -17};
   CHECK(stacktrail_simple(NULL, 0, receive, error, &r) == -17);
   CHECK(r.count == 1 && attempts == 2 && r.errors == 0);
-  check_stop();
+  CHECK(last_reason == UNWINDTRAIL_END_OF_STACK);
 
   RESET(normal, UNWINDTRAIL_STEP_END);
   r = (result){0};
@@ -193,7 +179,7 @@ static void test_full(void) {
   r = (result){.stop_at = 1, .stop_value = 23};
   CHECK(stacktrail_full(&state, 1, receive_full, error, &r) == 23);
   CHECK(r.count == 1 && r.pc[0] == 0x300 && attempts == 3);
-  check_stop();
+  CHECK(last_reason == UNWINDTRAIL_END_OF_STACK);
 
   RESET(interrupted, UNWINDTRAIL_STEP_END);
   r = (result){0};
@@ -235,7 +221,7 @@ static void test_full(void) {
   // retain the second; the walker must not advance another frame.
   CHECK(r.count == 1 && r.pc[0] == 0x200 && attempts == 2);
   CHECK(state.symbol_calls == 1 && r.errors == 0);
-  check_stop();
+  CHECK(last_reason == UNWINDTRAIL_END_OF_STACK);
 
   RESET(normal, UNWINDTRAIL_STEP_END);
   state.inline_pc = 0;

@@ -37,9 +37,9 @@ the stack, unchanged, at commit
 [`3b4e65c`](https://github.com/dirkjink/stacktrail/commit/3b4e65cc00253bae4d3927e6de538894c2b27e64). The rest of stacktrail is
 replaced by small substitutes.
 
-- `libunwindtrail.stacktrail_contract.test.*` runs them on fixed frames: with both ways to
-  return the result of a callback, and with and without `_Unwind_GetIPInfo`.
-- `libunwindtrail-tests.stacktrail` and `.stacktrail-gcc` run them on the real stack,
+- `libunwindtrail.stacktrail_contract.test.*` runs them on fixed frames, with and without
+  `_Unwind_GetIPInfo`.
+- `libunwindtrail-tests.stacktrail` runs them on the real stack,
   against the build tree and the installation.
 
 stacktrail itself is not built here; its own CI does that, with the commit of this

@@ -170,32 +170,22 @@ static _Unwind_Reason_Code receive_native_frame(struct _Unwind_Context *native,
                                                : _URC_END_OF_STACK;
 }
 
-// Invoke the native unwinder in EACH public entry (no helper frame and
-// no tail call). GCC/LLVM deliver their caller as the first callback.
-// Hide exactly that entry frame, leaving the public caller visible.
-#define LIBUNWINDTRAIL_BACKTRACE_BODY(selected_policy)                         \
-  if (!callback) {                                                             \
-    return UNWINDTRAIL_FATAL_PHASE1_ERROR;                                     \
-  }                                                                            \
-  unwindtrail_itanium_walk walk = {.push = {.callback = callback,              \
-                                            .data = user_data,                 \
-                                            .policy = (selected_policy),       \
-                                            .skip = 1,                         \
-                                            .limit = UNWINDTRAIL_MAX_FRAMES}}; \
-  const _Unwind_Reason_Code native_result =                                    \
-      _Unwind_Backtrace(receive_native_frame, &walk);                          \
-  return unwindtrail_push_finish(&walk.push, native_end(native_result))
-
+// Calls the unwinder itself: no helper frame and no tail call. GCC and LLVM
+// deliver this function as the first frame. Exactly that frame is hidden, so
+// the caller of this function is the first one that the program gets.
 __attribute__((noinline)) unwindtrail_reason_code
 unwindtrail_backtrace(unwindtrail_trace_fn callback, void *user_data) {
-  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_PROPAGATE);
+  if (!callback) {
+    return UNWINDTRAIL_FATAL_PHASE1_ERROR;
+  }
+  unwindtrail_itanium_walk walk = {.push = {.callback = callback,
+                                            .data = user_data,
+                                            .skip = 1,
+                                            .limit = UNWINDTRAIL_MAX_FRAMES}};
+  const _Unwind_Reason_Code native_result =
+      _Unwind_Backtrace(receive_native_frame, &walk);
+  return unwindtrail_push_finish(&walk.push, native_end(native_result));
 }
-
-__attribute__((noinline)) unwindtrail_reason_code
-unwindtrail_backtrace_gcc(unwindtrail_trace_fn callback, void *user_data) {
-  LIBUNWINDTRAIL_BACKTRACE_BODY(UNWINDTRAIL_CALLBACK_GCC);
-}
-#undef LIBUNWINDTRAIL_BACKTRACE_BODY
 
 #if LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING
 // The unwinder of GCC takes the argument for a return address and looks up the

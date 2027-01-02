@@ -254,13 +254,12 @@ if(libunwindtrail_unit_tests AND UNIX)
 endif()
 
 # The unchanged sources of stacktrail that walk the stack, on the core of
-# this library with a deterministic backend: once per way to read the
-# callback result (LLVM, GCC on Windows) and with and without
-# _Unwind_GetIPInfo(). The test defines the two entry points itself, so the
-# linker does not take the platform's from the static library.
+# this library with a deterministic backend, with and without
+# _Unwind_GetIPInfo(). The test defines the entry point itself, so the linker
+# does not take the platform's from the static library.
 if(libunwindtrail_unit_tests)
   set(stacktrail_dir ${PROJECT_SOURCE_DIR}/tests/stacktrail)
-  foreach(variant IN ITEMS llvm-ipinfo llvm-ip gcc-ipinfo gcc-ip)
+  foreach(variant IN ITEMS ipinfo ip)
     set(test_name libunwindtrail.stacktrail_contract.test.${variant})
     add_executable(${test_name}
       libunwindtrail/stacktrail_contract.test.c
@@ -277,10 +276,7 @@ if(libunwindtrail_unit_tests)
     target_include_directories(${test_name} PRIVATE
       ${PROJECT_SOURCE_DIR}/tests ${stacktrail_dir}/include ${stacktrail_dir}/upstream)
     target_compile_definitions(${test_name} PRIVATE
-      $<$<STREQUAL:${variant},gcc-ipinfo>:LIBUNWINDTRAIL_ITANIUM_GCC>
-      $<$<STREQUAL:${variant},gcc-ip>:LIBUNWINDTRAIL_ITANIUM_GCC>
-      $<$<STREQUAL:${variant},llvm-ipinfo>:TEST_GETIPINFO>
-      $<$<STREQUAL:${variant},gcc-ipinfo>:TEST_GETIPINFO>)
+      $<$<STREQUAL:${variant},ipinfo>:TEST_GETIPINFO>)
     add_test(NAME ${test_name} COMMAND ${test_name})
   endforeach()
 endif()

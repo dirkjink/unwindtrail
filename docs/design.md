@@ -8,7 +8,7 @@ There are two backends, and the system alone does not choose between them:
 `windows/` calls the functions of Windows, for MSVC and clang-cl, which have
 no `<unwind.h>`. `itanium/` uses the actual platform unwind runtime behind
 the `<unwind.h>` of GCC or Clang, on Unix systems and with MinGW, and
-shares validation, callback-result policy and accessors with the core. The
+shares validation, callback results and accessors with the core. The
 optional adapter uses macros and inline read-only functions, deliberately
 avoiding exported reserved names and the MSVC exception machinery.
 

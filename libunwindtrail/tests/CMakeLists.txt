@@ -100,8 +100,6 @@ endif()
 # --- The source adapter for <unwind.h> ------------------------------------------------
 libunwindtrail_tests_add(example SOURCES example/driver.c LIBRARIES unwindtrail::itanium)
 libunwindtrail_tests_add(adapter SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium)
-libunwindtrail_tests_add(adapter-gcc SOURCES adapter/driver.c LIBRARIES unwindtrail::itanium
-  DEFINITIONS LIBUNWINDTRAIL_ITANIUM_GCC)
 
 # --- The languages of the public headers -----------------------------------------------
 # The oldest standards the headers are meant for, C99 and C++98
@@ -109,7 +107,7 @@ libunwindtrail_tests_add(adapter-gcc SOURCES adapter/driver.c LIBRARIES unwindtr
 # the other tests. MSVC has no switch for them and takes its default.
 # "plain" is the only program that links unwindtrail::unwindtrail alone.
 # -pedantic-errors: otherwise GCC and Clang accept newer syntax as an extension.
-foreach(variant IN ITEMS plain c99 c99-gcc cxx98 cxx98-gcc)
+foreach(variant IN ITEMS plain c99 cxx98)
   set(test_name libunwindtrail-tests.${variant})
   if(variant MATCHES "^cxx")
     add_executable(${test_name} languages/driver.cpp)
@@ -127,9 +125,6 @@ foreach(variant IN ITEMS plain c99 c99-gcc cxx98 cxx98-gcc)
   if(NOT MSVC)
     target_compile_options(${test_name} PRIVATE -pedantic-errors -fasynchronous-unwind-tables)
   endif()
-  if(variant MATCHES "-gcc$")
-    target_compile_definitions(${test_name} PRIVATE LIBUNWINDTRAIL_ITANIUM_GCC)
-  endif()
   if(variant STREQUAL "plain")
     target_link_libraries(${test_name} PRIVATE unwindtrail::unwindtrail)
   else()
@@ -145,10 +140,8 @@ set(stacktrail_sources
   stacktrail/upstream/libstacktrail/simple.c
   stacktrail/upstream/libstacktrail/stacktrail.c)
 set_source_files_properties(${stacktrail_sources} PROPERTIES SKIP_LINTING ON)
-foreach(variant IN ITEMS stacktrail stacktrail-gcc)
-  libunwindtrail_tests_add(${variant}
-    SOURCES stacktrail/driver.c stacktrail/stubs.c ${stacktrail_sources}
-    LIBRARIES unwindtrail::itanium ${CMAKE_DL_LIBS}
-    DEFINITIONS TEST_GETIPINFO $<$<STREQUAL:${variant},stacktrail-gcc>:LIBUNWINDTRAIL_ITANIUM_GCC>)
-  target_include_directories(libunwindtrail-tests.${variant} PRIVATE stacktrail/include stacktrail/upstream)
-endforeach()
+libunwindtrail_tests_add(stacktrail
+  SOURCES stacktrail/driver.c stacktrail/stubs.c ${stacktrail_sources}
+  LIBRARIES unwindtrail::itanium ${CMAKE_DL_LIBS}
+  DEFINITIONS TEST_GETIPINFO)
+target_include_directories(libunwindtrail-tests.stacktrail PRIVATE stacktrail/include stacktrail/upstream)

@@ -141,7 +141,7 @@ Selection: all five commits that added platforms, the one that removed a functio
 
 ## 5. Findings as a checklist
 
-Status of 2027-01-02, added after the review: findings 1 to 4 are done, questions 5 and 6 are open. Only the check marks and the lines "Status" were added for this.
+Status of 2027-01-02, added after the review: findings 1 to 4 are done, questions 5 and 6 are decided. Only the check marks and the lines "Status" were added for this.
 
 ### 🔴 Critical
 
@@ -192,20 +192,20 @@ None.
 
 ### ❔ Open questions
 
-- [ ] **5.** [Limit of a walk — `./libunwindtrail/libunwindtrail/private/walk.h:12`] {Open question} {potentially Medium}
+- [x] **5.** [Limit of a walk — `./libunwindtrail/libunwindtrail/private/walk.h:12`] {Open question} {potentially Medium}
   - **Affected unit/scope** — Every walk, and stacktrail on all its platforms where it uses this library
   - **Unresolved premise** — Whether 4096 frames are enough, and whether the limit is needed on Unix. The code gives damaged data as the reason. On Windows, the stack pointer has to rise with each frame, which already bounds the walk. On Unix, the limit is the only bound in this library. No decision explains the value or why it cannot be set. The behavior itself is documented, and stacktrail has accepted it in its decision 0005.
   - **What is known** — At a recursion depth of 5000, the library stopped after 4096 frames with an error. The unwinder of GCC delivered 5006, and at a depth of 50,000 all 50,006 (`logs/deep.txt`). stacktrail has a note in its API, an entry in its help and a test because of the limit. An endless recursion is a common crash, and there the outermost frames, which show where it began, are missing.
   - **Needed evidence** — Whether a supported unwinder can run endlessly on a damaged stack, and whether users of stacktrail need deeper traces. Then a decision on the value, or on letting the program choose it: its callback can already stop a walk at any time.
   - **Potential impact** — If no unwinder can loop, the limit costs complete traces without a benefit. If one can, a bound is right, and only its value is open.
-  - **Status** — Partly answered: the limit is needed. On a stack whose frame links to itself, the unwinder of GCC (x86-64) called back 5 million times, until the test stopped it. `design.md` gives this reason now. The value of 4096 stays open.
+  - **Status** — Decided: the limit stays at 4096 (decision 0002). It is needed: on a stack whose frame links to itself, the unwinder of GCC (x86-64) called back 5 million times, until the test stopped it. `design.md` gives this reason.
 
-- [ ] **6.** [GCC mode — `./libunwindtrail/libunwindtrail/itanium.h:75`, `unwindtrail_backtrace_gcc()`] {Open question} {potentially Low}
+- [x] **6.** [GCC mode — `./libunwindtrail/libunwindtrail/itanium.h:75`, `unwindtrail_backtrace_gcc()`] {Open question} {potentially Low}
   - **Affected unit/scope** — A second public walk in both backends, the policy in the core, and `_Unwind_GetDataRelBase`, which always gives 0 and exists only with MSVC and clang-cl
   - **Unresolved premise** — Whether any program depends on the result that GCC gives after a callback stops the walk. No such program was found. stacktrail does not set `LIBUNWINDTRAIL_ITANIUM_GCC`, although decision 0002 counts both walks among the functions it needs "at most". The same decision removed `_Unwind_GetTextRelBase` and does not mention its counterpart.
   - **Needed evidence** — A program that needs the mode, or a sentence in decision 0002 that it stays without one
   - **Potential impact** — Without a need, one public function, six test programs and a parameter of the core serve no one. Removing them is free only before the first release.
-  - **Status** — Open. The page of the LSB on `_Unwind_Backtrace` could not be read, because the site refuses automated requests.
+  - **Status** — Decided: the mode is removed (decision 0002).
 
 ## 6. Systemic patterns
 

@@ -39,8 +39,8 @@ rules, each with an ID.
 | CODE-21 | A header of the test with stacktrail defines `__attribute__` as a macro for MSVC | The files of stacktrail stay unchanged and use the attribute. |
 | CODE-39 | The macros in `itanium.h` have the names of `<unwind.h>` (`_Unwind_GetIP`), and the enumerators the prefix `UNWINDTRAIL_` | Programs written for `<unwind.h>` must compile unchanged. |
 | PLAT-2 | `LIBUNWINDTRAIL_PLATFORM` accepts only the directory of the target: `windows` for MSVC and clang-cl, else `itanium` | Each directory calls the unwinder of its target and cannot be built elsewhere. A backend that only pretends to work would hide that. |
-| PLAT-4 | `platform_config.h` is in `details/`, not in `private/` | The public header `itanium.h` needs it. Programs may include it to find out whether the target is supported; its macros stay internal. |
-| TEST-1 | `libunwindtrail.stacktrail_contract.test` has four targets from one source | It is compiled with four sets of macros, and the names of targets must differ. |
+| PLAT-4 | `platform_config.h` is in `details/`, not in `private/` | Programs may include it to find out whether the target is supported; its macros stay internal. |
+| TEST-1 | `libunwindtrail.stacktrail_contract.test` has two targets from one source | It is compiled with and without a macro, and the names of targets must differ. |
 | DEP-12 | Four files of stacktrail are copied into `libunwindtrail/tests/stacktrail/upstream/`, unchanged and with their license | The test needs exactly these files at one commit, and builds two of them outside their project. |
 | QA-4 | clang-tidy does not see the code for Windows, nor the files of stacktrail | The preset `tidy` runs on Linux and checks what is compiled there. Names and suppressions in the Windows code depend on reviews. |
 | QA-3 | Two more checks of clang-tidy are off, with the reasons in `libunwindtrail/.clang-tidy` | One does not fit a library that handles addresses as numbers, the other needs all of C23. |

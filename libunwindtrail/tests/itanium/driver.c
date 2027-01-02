@@ -33,7 +33,6 @@ typedef struct trace {
   bool before[CAPACITY];
   size_t stop_at;
   unwindtrail_reason_code stop_reason;
-  bool gcc;
   test_meeting *meeting;  // if set, the first frame waits for the others
 } trace;
 
@@ -87,9 +86,7 @@ typedef unwindtrail_reason_code (*capture_fn)(trace *);
 
 // Not static: dladdr() finds only exported functions.
 __attribute__((noinline)) unwindtrail_reason_code capture_site(trace *r) {
-  volatile unwindtrail_reason_code ret =
-      r->gcc ? unwindtrail_backtrace_gcc(collect, r)
-             : unwindtrail_backtrace(collect, r);
+  volatile unwindtrail_reason_code ret = unwindtrail_backtrace(collect, r);
   return ret;
 }
 
@@ -146,12 +143,6 @@ static void test_basic(void) {
     CHECK(r.cfa[1] > r.cfa[0] && r.cfa[1] - r.cfa[0] < 0x10000);
   }
 
-  r = (trace){
-      .stop_at = 2, .stop_reason = UNWINDTRAIL_NORMAL_STOP, .gcc = true};
-  CHECK(capture_outer(&r) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
-  CHECK(r.count == 2 && test_region(r.lookup[0]) == a &&
-        test_region(r.lookup[1]) == b);
-
   r = (trace){.stop_reason = UNWINDTRAIL_NORMAL_STOP};
   CHECK(capture_outer(&r) == UNWINDTRAIL_END_OF_STACK);
   CHECK(r.count >= 2 && r.count < CAPACITY);
@@ -167,8 +158,6 @@ static void test_callbacks(void) {
   for (size_t i = 0; i < sizeof reasons / sizeof reasons[0]; ++i) {
     trace r = {.stop_at = 1, .stop_reason = reasons[i]};
     CHECK(capture_site(&r) == reasons[i] && r.count == 1);
-    r = (trace){.stop_at = 1, .stop_reason = reasons[i], .gcc = true};
-    CHECK(capture_site(&r) == UNWINDTRAIL_FATAL_PHASE1_ERROR && r.count == 1);
   }
 }
 

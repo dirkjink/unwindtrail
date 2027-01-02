@@ -8,6 +8,10 @@
   recursive call.
 - Fixed: `unwindtrail_find_enclosing_function()` works in cross builds without an emulator,
   and `unwindtrail_get_region_start()` gives the region of recursive calls there.
+- Removed: the GCC mode, that is `unwindtrail_backtrace_gcc()`,
+  `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` and `_Unwind_GetDataRelBase`
+  ([decision 0002](docs/decisions/0002-extent-of-the-api.md)). If the callback stops a
+  walk, the result is always that of the callback. GCC returns an error there.
 - Removed: the CMake option `LIBUNWINDTRAIL_FIND_PC_MODE`. The library finds out at run
   time how the unwinder looks up a function.
 - Fixed: a walk that finds no frame is an error on every system. With the unwinder
@@ -38,8 +42,6 @@
 - Removed: `unwindtrail_get_text_rel_base()`, `UNWINDTRAIL_CAP_TEXT_REL_BASE` and
   `_Unwind_GetTextRelBase`
   ([decision 0002](docs/decisions/0002-extent-of-the-api.md)).
-- Changed: `LIBUNWINDTRAIL_ITANIUM_GCC_SEH` is now `LIBUNWINDTRAIL_ITANIUM_GCC`: it
-  applies to every system, not only to Windows. The old name has no effect.
 - Changed: `unwindtrail_find_enclosing_function()` takes a `const void *`.
   `_Unwind_FindEnclosingFunction` keeps its type.
 - The tests use the current sources of stacktrail, which now walks the stack with

@@ -103,15 +103,6 @@ static void test_basic(void) {
   CHECK(_Unwind_Backtrace(NULL, NULL) == _URC_FATAL_PHASE1_ERROR);
 }
 
-__declspec(noinline) static _Unwind_Reason_Code capture_gcc(trace *out) {
-  CONTEXT here;
-  RtlCaptureContext(&here);
-  out->capture_region =
-      (uintptr_t)_Unwind_FindEnclosingFunction((void *)here.Rip);
-  volatile _Unwind_Reason_Code result = unwindtrail_backtrace_gcc(collect, out);
-  return result;
-}
-
 static void test_callbacks(void) {
   trace t = {0};
   t.stop_at = 1;
@@ -119,12 +110,6 @@ static void test_callbacks(void) {
   t = (trace){0};
   t.stop_at = 2;
   CHECK(capture(&t) == _URC_NORMAL_STOP && t.count == 2);
-  t = (trace){0};
-  t.stop_at = 1;
-  CHECK(capture_gcc(&t) == _URC_FATAL_PHASE1_ERROR && t.count == 1);
-  CHECK((uintptr_t)_Unwind_FindEnclosingFunction((void *)(t.ip[0] - 1)) ==
-        t.capture_region);
-  CHECK(unwindtrail_backtrace_gcc(NULL, NULL) == _URC_FATAL_PHASE1_ERROR);
 }
 
 // A nested walk must not change the outer callback's borrowed context.

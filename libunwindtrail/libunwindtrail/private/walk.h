@@ -37,19 +37,13 @@ typedef struct unwindtrail_limits {
   uintptr_t high;  // exclusive; SP itself may equal high
 } unwindtrail_limits;
 
-typedef enum unwindtrail_callback_policy {
-  UNWINDTRAIL_CALLBACK_PROPAGATE,
-  UNWINDTRAIL_CALLBACK_GCC
-} unwindtrail_callback_policy;
-
-// Delivers frames to the program: skip, IP validation, callback policy and
-// limit. A backend whose unwinder calls back uses it directly,
-// unwindtrail_walk() for one that steps.
-// The callback is not null, the limit not 0: the public functions see to it.
+// Delivers frames to the program: skip, IP validation and limit. A backend
+// whose unwinder calls back uses it directly, unwindtrail_walk() for one that
+// steps. The callback is not null, the limit not 0: the public functions see to
+// it.
 typedef struct unwindtrail_push_state {
   unwindtrail_trace_fn callback;
   void *data;
-  unwindtrail_callback_policy policy;
   size_t skip;
   size_t limit;
   size_t delivered;
@@ -75,7 +69,9 @@ bool unwindtrail_valid_sp(unwindtrail_limits limits, uintptr_t sp);
 bool unwindtrail_valid_stack_read(unwindtrail_limits limits, uintptr_t address,
                                   size_t size);
 // Takes the frames from step() and checks that they stay on the stack.
-unwindtrail_reason_code unwindtrail_walk(
-    unwindtrail_step_fn step, void *state, uintptr_t initial_sp,
-    unwindtrail_limits limits, size_t max_frames, unwindtrail_trace_fn callback,
-    void *data, unwindtrail_callback_policy policy);
+unwindtrail_reason_code unwindtrail_walk(unwindtrail_step_fn step, void *state,
+                                         uintptr_t initial_sp,
+                                         unwindtrail_limits limits,
+                                         size_t max_frames,
+                                         unwindtrail_trace_fn callback,
+                                         void *data);

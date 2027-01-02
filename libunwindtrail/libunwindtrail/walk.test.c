@@ -66,8 +66,7 @@ static void test_complete(void) {
                                   frame(0x501, 0x1030)};
   fixture f = {.frames = frames, .count = 3, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(c.count == 3 && f.index == 3);
 }
@@ -76,39 +75,16 @@ static void test_stop(void) {
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
   fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {.stop_at = 1, .stop_reason = UNWINDTRAIL_NORMAL_STOP};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c) ==
         UNWINDTRAIL_NORMAL_STOP);
   CHECK(c.count == 1 && f.index == 1);
   // Also preserve END_OF_STACK returned by a callback in the style of
   // stacktrail.
   f.index = 0;
   c = (collector){.stop_at = 1, .stop_reason = UNWINDTRAIL_END_OF_STACK};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(f.index == 1);
-}
-
-static void test_gcc_stop(void) {
-  unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
-  const unwindtrail_reason_code reasons[] = {UNWINDTRAIL_NORMAL_STOP,
-                                             UNWINDTRAIL_END_OF_STACK,
-                                             UNWINDTRAIL_FATAL_PHASE2_ERROR};
-  for (size_t i = 0; i < sizeof reasons / sizeof reasons[0]; ++i) {
-    fixture f = {
-        .frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
-    collector c = {.stop_at = 1, .stop_reason = reasons[i]};
-    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                           UNWINDTRAIL_CALLBACK_GCC) ==
-          UNWINDTRAIL_FATAL_PHASE1_ERROR);
-    CHECK(c.count == 1 && f.index == 1);
-  }
-  fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
-  collector c = {0};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_GCC) == UNWINDTRAIL_END_OF_STACK);
-  CHECK(c.count == 2);
 }
 
 static void test_pc_range(void) {
@@ -162,8 +138,7 @@ static void test_recursion(void) {
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x301, 0x1020)};
   fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c) ==
         UNWINDTRAIL_END_OF_STACK);
   CHECK(c.count == 2);
 }
@@ -181,17 +156,15 @@ static void test_bad_frames(void) {
     fixture f = {
         .frames = &cases[i], .count = 1, .terminal = UNWINDTRAIL_STEP_END};
     collector c = {0};
-    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                           UNWINDTRAIL_CALLBACK_PROPAGATE) ==
-          UNWINDTRAIL_FATAL_PHASE1_ERROR);
+    CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect,
+                           &c) == UNWINDTRAIL_FATAL_PHASE1_ERROR);
     CHECK(c.count == 0);
   }
   // A backward step after a valid frame is rejected.
   unwindtrail_context frames[] = {frame(0x301, 0x1020), frame(0x401, 0x1010)};
   fixture f = {.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(c.count == 1);
 }
@@ -199,18 +172,15 @@ static void test_bad_frames(void) {
 static void test_terminal_and_limits(void) {
   fixture f = {.terminal = UNWINDTRAIL_STEP_ERROR};
   collector c = {0};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   // The end before the first frame is an error as well.
   f.terminal = UNWINDTRAIL_STEP_END;
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 10, collect, &c) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   unwindtrail_context frames[] = {frame(0x301, 0x1010), frame(0x401, 0x1020)};
   f = (fixture){.frames = frames, .count = 2, .terminal = UNWINDTRAIL_STEP_END};
-  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 1, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, initial_sp, bounds, 1, collect, &c) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(c.count == 1 && f.index == 1);
 }
@@ -218,8 +188,7 @@ static void test_terminal_and_limits(void) {
 static void test_bounds(void) {
   fixture f = {.terminal = UNWINDTRAIL_STEP_END};
   collector c = {0};
-  CHECK(unwindtrail_walk(mock_step, &f, 0, bounds, 1, collect, &c,
-                         UNWINDTRAIL_CALLBACK_PROPAGATE) ==
+  CHECK(unwindtrail_walk(mock_step, &f, 0, bounds, 1, collect, &c) ==
         UNWINDTRAIL_FATAL_PHASE1_ERROR);
   CHECK(!unwindtrail_valid_sp((unwindtrail_limits){5, 5}, 5));
   CHECK(unwindtrail_valid_sp(bounds, 0x9000));
@@ -259,14 +228,13 @@ int main(void) {
   //   frames of a mock backend, the checks of addresses and stack ranges,
   //   and every accessor of a frame.
   // Success criteria: a program receives every valid frame in order and its
-  //   result comes back by the chosen policy; frames that go back, leave the
+  //   result comes back; frames that go back, leave the
   //   stack, are unaligned or have no address end the walk with an error;
   //   accessors give zero for what a frame does not hold.
   // Why it matters: every backend relies on these checks. A missing one reads
   //   beyond the stack or loops forever on a damaged stack.
   test_complete();
   test_stop();
-  test_gcc_stop();
   test_pc_range();
   test_handler_data();
   test_recursion();
