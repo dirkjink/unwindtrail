@@ -3,6 +3,12 @@
 # SPDX-License-Identifier: MIT
 
 # These programs are written in what C99 and C++98 have in common, so checks
-# that ask for newer or other C++ do not fit.
+# that ask for newer or other C++ do not fit:
+# cppcoreguidelines-avoid-do-while: CHECK() is a macro for both languages, and
+#   "do ... while (0)" is how such a macro becomes one statement.
+# cppcoreguidelines-pro-type-cstyle-cast: C99 has no other cast.
+# cppcoreguidelines-pro-type-vararg: CHECK() reports with fprintf().
+# modernize-redundant-void-arg: in C99, "()" declares no prototype.
+# modernize-use-auto: neither language deduces a type.
 InheritParentConfig: true
-Checks: "-cppcoreguidelines-*,-modernize-*"
+Checks: "-cppcoreguidelines-avoid-do-while,-cppcoreguidelines-pro-type-cstyle-cast,-cppcoreguidelines-pro-type-vararg,-modernize-redundant-void-arg,-modernize-use-auto"

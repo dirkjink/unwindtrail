@@ -44,9 +44,11 @@ set(DOXYGEN_TIMESTAMP NO)
 set(DOXYGEN_HAVE_DOT NO)
 
 # The source directory is searched for *.h only: the sources and unit
-# tests sit next to the headers (P1204R0). The generated export.h is
-# written by CMake (GenerateExportHeader) and holds no API of its own.
+# tests sit next to the headers (P1204R0). Of the generated headers, version.h
+# is part of the API; export.h is written by CMake (GenerateExportHeader) and
+# holds no API of its own.
 doxygen_add_docs(libunwindtrail_api_docs
     "${PROJECT_SOURCE_DIR}/docs/libunwindtrail.dox"
     "${PROJECT_SOURCE_DIR}/libunwindtrail"
+    "${PROJECT_BINARY_DIR}/libunwindtrail/version.h"
     COMMENT "Generating the libunwindtrail API reference with Doxygen")

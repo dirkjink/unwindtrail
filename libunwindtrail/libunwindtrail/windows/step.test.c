@@ -36,7 +36,15 @@ static LONG NTAPI mock_unwind2(DWORD handler_type, DWORD64 base, DWORD64 pc,
   return mock_fail ? -1L : 0L;
 }
 
-static void test_metadata(const char *name) {
+typedef enum metadata_case {
+  METADATA_HANDLER_DATA,
+  METADATA_BOUNDARY,
+  METADATA_MACHINE_FRAME,
+  METADATA_UNWIND2_FAILURE,
+  METADATA_NULL_CALL,
+} metadata_case;
+
+static void test_metadata(metadata_case test) {
   unsigned char *page =
       VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
   CHECK(page != NULL);
@@ -74,7 +82,7 @@ static void test_metadata(const char *name) {
     state.unwind2 = variant ? unwindtrail_resolve_unwind2() : NULL;
     unwindtrail_context snapshot = {0};
 
-    if (strcmp(name, "metadata") == 0) {
+    if (test == METADATA_HANDLER_DATA) {
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_OK);
       CHECK(snapshot.ip == base + 0x120 &&
             snapshot.region_start == base + 0x100);
@@ -89,7 +97,7 @@ static void test_metadata(const char *name) {
       CHECK(snapshot.region_start == 0 &&
             unwindtrail_get_language_specific_data(&snapshot) == 0);
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_END);
-    } else if (strcmp(name, "boundary") == 0) {
+    } else if (test == METADATA_BOUNDARY) {
       stack[0] = base + 0x180;  // Exact end of the first function.
       CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_OK);
       CHECK(snapshot.region_start == base + 0x100);
@@ -102,8 +110,8 @@ static void test_metadata(const char *name) {
       expected_base = base;
       expected_low = state.limits.low;
       expected_high = state.limits.high;
-      mock_fail = strcmp(name, "unwind2_failure") == 0;
-      mock_null = strcmp(name, "null_call") == 0;
+      mock_fail = test == METADATA_UNWIND2_FAILURE;
+      mock_null = test == METADATA_NULL_CALL;
       state.unwind2 = mock_unwind2;
       state.context.Rip = base + 0x140;
       if (mock_fail || mock_null) {
@@ -113,7 +121,7 @@ static void test_metadata(const char *name) {
         CHECK(state.context.Rsp == (uintptr_t)stack);
         CHECK(snapshot.ip == 0);
       } else {
-        CHECK(strcmp(name, "machine_frame") == 0);
+        CHECK(test == METADATA_MACHINE_FRAME);
         CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_OK);
         int before = 0;
         CHECK(unwindtrail_get_ip_info(&snapshot, &before) == base + 0x100);
@@ -126,9 +134,17 @@ static void test_metadata(const char *name) {
   CHECK(VirtualFree(page, 0, MEM_RELEASE));
 }
 
+typedef enum leaf_case {
+  LEAF_RETURN,
+  LEAF_INVALID_RETURN,
+  LEAF_GUARD,
+  LEAF_UNREADABLE,
+  LEAF_END,
+} leaf_case;
+
 // Synthetic executable mapping with intentionally no unwind metadata.
 // No generated code is ever executed. It tests the leaf fallback directly.
-static void test_leaf(const char *name) {
+static void test_leaf(leaf_case test) {
   void *page =
       VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READ);
   CHECK(page != NULL);
@@ -144,7 +160,7 @@ static void test_leaf(const char *name) {
   state.limits = (unwindtrail_limits){(uintptr_t)stack, (uintptr_t)(stack + 4)};
   unwindtrail_context snapshot = {0};
 
-  if (strcmp(name, "leaf") == 0) {
+  if (test == LEAF_RETURN) {
     CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_OK);
     CHECK(snapshot.ip == ip + 8);
     CHECK(snapshot.sp == (uintptr_t)(stack + 1));
@@ -152,12 +168,12 @@ static void test_leaf(const char *name) {
     CHECK(unwindtrail_get_language_specific_data(&snapshot) == 0);
     CHECK(state.return_address);
     CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_END);
-  } else if (strcmp(name, "invalid_return") == 0) {
+  } else if (test == LEAF_INVALID_RETURN) {
     stack[0] = 1;
     CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_ERROR);
     CHECK(state.context.Rip == ip && state.context.Rsp == (uintptr_t)stack);
     CHECK(snapshot.ip == 0);
-  } else if (strcmp(name, "guard") == 0) {
+  } else if (test == LEAF_GUARD) {
     void *guard =
         VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     CHECK(guard);
@@ -171,7 +187,7 @@ static void test_leaf(const char *name) {
     CHECK(VirtualQuery(guard, &memory, sizeof memory));
     CHECK((memory.Protect & PAGE_GUARD) != 0);
     CHECK(VirtualFree(guard, 0, MEM_RELEASE));
-  } else if (strcmp(name, "unreadable") == 0) {
+  } else if (test == LEAF_UNREADABLE) {
     void *unreadable =
         VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_NOACCESS);
     CHECK(unreadable != NULL);
@@ -180,7 +196,7 @@ static void test_leaf(const char *name) {
                                         (uintptr_t)unreadable + 4096};
     CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_ERROR);
     CHECK(VirtualFree(unreadable, 0, MEM_RELEASE));
-  } else if (strcmp(name, "end") == 0) {
+  } else if (test == LEAF_END) {
     stack[0] = 0;
     CHECK(unwindtrail_x64_step(&state, &snapshot) == UNWINDTRAIL_STEP_END);
     state.context.Rip = ip;
@@ -202,15 +218,15 @@ int main(void) {
   //   guard page intact.
   // Why it matters: real programs rarely reach these cases. A mistake would
   //   crash the program that only asked for a backtrace.
-  test_metadata("metadata");
-  test_metadata("boundary");
-  test_metadata("machine_frame");
-  test_metadata("unwind2_failure");
-  test_metadata("null_call");
-  test_leaf("leaf");
-  test_leaf("invalid_return");
-  test_leaf("guard");
-  test_leaf("unreadable");
-  test_leaf("end");
+  test_metadata(METADATA_HANDLER_DATA);
+  test_metadata(METADATA_BOUNDARY);
+  test_metadata(METADATA_MACHINE_FRAME);
+  test_metadata(METADATA_UNWIND2_FAILURE);
+  test_metadata(METADATA_NULL_CALL);
+  test_leaf(LEAF_RETURN);
+  test_leaf(LEAF_INVALID_RETURN);
+  test_leaf(LEAF_GUARD);
+  test_leaf(LEAF_UNREADABLE);
+  test_leaf(LEAF_END);
   return 0;
 }

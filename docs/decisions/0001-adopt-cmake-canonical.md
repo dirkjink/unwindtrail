@@ -28,9 +28,13 @@ rules, each with an ID.
 | --- | --- | --- |
 | CMK-6 | C23 is `PRIVATE`, not `PUBLIC`. With MSVC, `/std:clatest` is set as an option | The public headers need only C99 or C++, so a program chooses its standard itself. Older versions of CMake know no C23 for MSVC. |
 | CODE-1 | One functional test is in C99 and one in C++98 | They show that programs in these languages can use the public headers. |
+| CODE-2 | The backends and tests use `__try`, `__declspec(noinline)` and `__attribute__((noinline))` where their compilers have them | Only structured exception handling catches an access violation on Windows, and a walk must start at a known frame. Standard C has neither. |
+| CODE-2 | The test of a walk in a signal handler uses `__builtin_trap()` without a fallback | The signal must come from an instruction in the function itself. `raise()` would interrupt a function of the C library. |
+| CODE-31 | Results of `fprintf()` and `printf()` for messages of the tests, and of `fclose()` on a file that was only read, are not checked | The exit code is the result of a test, and there is no other place to report that a message was lost. After reading, no data can get lost. The example checks its output, as that is its purpose. |
 | CODE-33 | Code that MSVC compiles uses `NULL`, `<stdbool.h>` and `_Static_assert` | MSVC 19.44 does not implement all of C23. |
 | CMK-7, LAY-2 | The package has a second target, `unwindtrail::itanium` | It is one header with macros for the library, of no use without it. |
 | CODE-9 | `libunwindtrail/compat/` is an include directory of its own for users of `unwindtrail::itanium` | Programs include `<unwind.h>` without a prefix; that is the purpose of the header. |
+| CODE-9 | Tests include their own headers by the path below `libunwindtrail/tests/` (`<support/check.h>`) | The tests are never installed and also build on their own, against an installation. With the prefix, the names would look like headers of the library. |
 | CODE-20 | Types, enumerators and macros that only tests use have no package prefix | The prefix prevents clashes between libraries. A test is a program of its own. |
 | CODE-21 | A header of the test with stacktrail defines `__attribute__` as a macro for MSVC | The files of stacktrail stay unchanged and use the attribute. |
 | CODE-39 | The macros in `itanium.h` have the names of `<unwind.h>` (`_Unwind_GetIP`), and the enumerators the prefix `UNWINDTRAIL_` | Programs written for `<unwind.h>` must compile unchanged. |

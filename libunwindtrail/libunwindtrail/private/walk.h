@@ -7,6 +7,7 @@
 #include <libunwindtrail/libunwindtrail.h>
 
 #include <stddef.h>
+#include <stdint.h>
 
 enum { UNWINDTRAIL_REGISTER_COUNT = 17, UNWINDTRAIL_MAX_FRAMES = 4096 };
 
@@ -62,7 +63,10 @@ unwindtrail_reason_code unwindtrail_push_finish(
     const unwindtrail_push_state *state, bool native_end);
 
 // Normalize IP for attribution, not for epilogue instruction decoding.
+// False if there is no such address; *pc is 0 then.
 bool unwindtrail_lookup_pc(uintptr_t ip, bool return_address, uintptr_t *pc);
+// Gives the range of a function, if it is valid and contains lookup_pc. Else
+// false, and *begin and *end stay unchanged.
 bool unwindtrail_function_range(uintptr_t base, uint32_t begin_rva,
                                 uint32_t end_rva, uintptr_t lookup_pc,
                                 uintptr_t *begin, uintptr_t *end);

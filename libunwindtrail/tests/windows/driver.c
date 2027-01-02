@@ -261,8 +261,9 @@ __declspec(noinline) static void compare_reference(void) {
   const USHORT count =
       CaptureStackBackTrace(0, TRACE_CAPACITY, reference, NULL);
   CHECK(count >= 2);
-  // Different capture call sites change leading frames. At least one common
-  // contiguous suffix of two return addresses must remain.
+  // Different capture call sites change leading frames. Somewhere, two
+  // successive return addresses must be the same in both; the rest is not
+  // compared.
   bool found = false;
   for (size_t i = 0; i + 1 < t.count && !found; ++i) {
     for (size_t j = 0; j + 1 < (size_t)count && !found; ++j) {
@@ -281,7 +282,7 @@ int main(void) {
   // Success criteria: only the instruction that raised the exception is marked
   //   as interrupted; the first frame is the caller of the library, frames
   //   rise on the stack, the exception reaches the test, and both ways to
-  //   capture the stack share their outer frames.
+  //   capture the stack have two successive frames in common.
   // Why it matters: the library drives the unwind functions of Windows
   //   itself; a mistake there shows only on a real stack.
   test_basic();
