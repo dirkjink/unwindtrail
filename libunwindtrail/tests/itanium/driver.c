@@ -20,6 +20,10 @@
 #  include <stdio.h>
 #  include <string.h>
 #endif
+#if LIBUNWINDTRAIL_IS(CPU_PPC64LE)
+#  include <pthread.h>
+#  include <sys/mman.h>
+#endif
 
 enum { CAPACITY = 128 };
 
@@ -354,11 +358,81 @@ static void test_without_tables(void) {
   }
 }
 
+#if LIBUNWINDTRAIL_IS(CPU_PPC64LE)
+// At a frame without unwind data, GCC for POWER takes the state of the walk for
+// a structure of glibc and writes through its first word if the third equals
+// the CFA of the frame. Bytes that the library forgot to set can be the upper
+// half of an address: then this happens at a CFA that is a multiple of 4 GiB.
+// So this stack contains such an address, and its old contents are that
+// address.
+static const uintptr_t stack_boundary = UINT64_C(64) << 32;
+enum { STACK_BELOW = 1 << 20, STACK_ABOVE = 1 << 18, STACK_OLD_WORDS = 1024 };
+
+__attribute__((noinline)) static void fill_stack(void) {
+  volatile uintptr_t old[STACK_OLD_WORDS];
+  for (size_t i = 0; i < STACK_OLD_WORDS; ++i) {
+    old[i] = stack_boundary;
+  }
+  CHECK(old[0] == stack_boundary);
+}
+
+static unwindtrail_reason_code count_frame(unwindtrail_context *ctx,
+                                           void *opaque) {
+  (void)ctx;
+  ++*(size_t *)opaque;
+  return UNWINDTRAIL_NO_REASON;
+}
+
+// Walks with the stack pointer lowered by size bytes.
+__attribute__((noinline)) static void capture_below(size_t size) {
+  volatile char *gap = __builtin_alloca(size);
+  gap[0] = 0;
+  size_t count = 0;
+  fill_stack();
+  const unwindtrail_reason_code result =
+      capture_without_tables(count_frame, &count);
+  CHECK(result == UNWINDTRAIL_END_OF_STACK ||
+        result == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+  CHECK(count != 0 || result == UNWINDTRAIL_FATAL_PHASE1_ERROR);
+  gap[0] = 1;
+}
+
+static void *walk_at_boundary(void *unused) {
+  const uintptr_t here = (uintptr_t)__builtin_frame_address(0);
+  CHECK(here > stack_boundary + 4096);
+  // The size of the frames in between depends on the compiler, so try every
+  // aligned position around the boundary.
+  const size_t distance = here - stack_boundary;
+  for (size_t size = distance - 2048; size <= distance + 512; size += 16) {
+    capture_below(size);
+  }
+  return unused;
+}
+
+static void test_stack_boundary(void) {
+  const size_t size = (size_t)STACK_BELOW + STACK_ABOVE;
+  void *const wanted = (void *)(stack_boundary - STACK_BELOW);
+  // Without MAP_FIXED, the address is only a wish, but nothing is replaced.
+  void *stack = mmap(wanted, size, PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  CHECK(stack == wanted);
+  pthread_attr_t attributes;
+  CHECK(pthread_attr_init(&attributes) == 0);
+  CHECK(pthread_attr_setstack(&attributes, stack, size) == 0);
+  pthread_t thread;
+  CHECK(pthread_create(&thread, &attributes, walk_at_boundary, nullptr) == 0);
+  CHECK(pthread_join(thread, nullptr) == 0);
+  CHECK(pthread_attr_destroy(&attributes) == 0);
+  CHECK(munmap(stack, size) == 0);
+}
+#endif
+
 int main(void) {
   // What is tested: backtraces with the real unwinder of the system: the
   //   first frame, results of the callback, recursion, a walk within a
   //   callback, several threads inside a walk at once, a frame in a shared
-  //   library, a walk in a signal handler, and a caller without unwind tables.
+  //   library, a walk in a signal handler, and a caller without unwind tables,
+  //   on POWER also at a stack address that is a multiple of 4 GiB.
   // Success criteria: the first frame is the caller of the library, each
   //   function appears where the test called it, and every query agrees with
   //   the capability bits. Only the address of the interrupted function is
@@ -379,5 +453,8 @@ int main(void) {
   test_signal();
 #endif
   test_without_tables();
+#if LIBUNWINDTRAIL_IS(CPU_PPC64LE)
+  test_stack_boundary();
+#endif
   return 0;
 }

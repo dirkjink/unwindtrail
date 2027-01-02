@@ -18,7 +18,7 @@ relative-base aliases on Unix or with MinGW.
 
 GCC's [unwind-dw2.c](https://github.com/gcc-mirror/gcc/blob/master/libgcc/unwind-dw2.c)
 uses return-PC attribution for _Unwind_FindEnclosingFunction, whereas
-native providers may differ. The exact-PC API calibrates against the
+native unwinders may differ. The exact-PC API calibrates against the
 selected runtime at configure time; cross builds without a known mode
 report absence instead of assuming vendor semantics. The full exception,
 context mutation and registration interfaces remain out of scope. See

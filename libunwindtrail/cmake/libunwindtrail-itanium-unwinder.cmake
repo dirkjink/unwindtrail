@@ -13,7 +13,7 @@ set(LIBUNWINDTRAIL_ITANIUM_LIBRARIES "AUTO" CACHE STRING
     "Native unwind link libraries: AUTO, DEFAULT (compiler driver), or explicit semicolon-separated list")
 
 set(LIBUNWINDTRAIL_FIND_PC_MODE "AUTO" CACHE STRING
-    "Function lookup: AUTO calibrates native provider; EXACT, RETURN_ADDRESS, or DISABLED")
+    "Function lookup: AUTO calibrates for the native unwinder; EXACT, RETURN_ADDRESS, or DISABLED")
 set_property(CACHE LIBUNWINDTRAIL_FIND_PC_MODE PROPERTY STRINGS AUTO EXACT RETURN_ADDRESS DISABLED)
 
 function(libunwindtrail_find_itanium_unwinder)
@@ -62,7 +62,7 @@ function(libunwindtrail_find_itanium_unwinder)
         if(${probe})
             set(found ON)
             set(selected "${CMAKE_REQUIRED_LIBRARIES}")
-            set(provider "${key}")
+            set(selected_key "${key}")
             break()
         endif()
     endforeach()
@@ -108,7 +108,7 @@ function(libunwindtrail_find_itanium_unwinder)
         if(LIBUNWINDTRAIL_FIND_PC_MODE STREQUAL "AUTO")
             if(CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
                 set(LIBUNWINDTRAIL_HAVE_FIND_ENCLOSING OFF)
-                message(STATUS "Function lookup disabled for uncalibrated cross build; set LIBUNWINDTRAIL_FIND_PC_MODE if provider semantics are known")
+                message(STATUS "Function lookup disabled for uncalibrated cross build; set LIBUNWINDTRAIL_FIND_PC_MODE if it is known how the unwinder looks up addresses")
             else()
                 set(calibration_source "
                     #include <unwind.h>
@@ -156,5 +156,5 @@ function(libunwindtrail_find_itanium_unwinder)
     set(LIBUNWINDTRAIL_FIND_PC_BIAS "${LIBUNWINDTRAIL_FIND_PC_BIAS}" PARENT_SCOPE)
     cmake_pop_check_state()
     set(libunwindtrail_link_libraries "${selected}" PARENT_SCOPE)
-    message(STATUS "libunwindtrail native unwind link selection: ${provider} [${selected}]")
+    message(STATUS "libunwindtrail native unwind link selection: ${selected_key} [${selected}]")
 endfunction()

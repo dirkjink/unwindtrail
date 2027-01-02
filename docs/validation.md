@@ -7,6 +7,7 @@ platform counts as tested only if the tests ran on it.
 | --- | --- | --- | --- |
 | Linux x86-64 | GCC 13, GCC 14, Clang 18, Clang 20 | CI | all tests passed |
 | Linux x86-64 | Intel icx 2026.3 | CI | all tests passed |
+| Linux x86-64 | Clang 19 with the unwinder of LLVM 19 | manual | all tests passed (`cb22014`, 2027-01-02) |
 | Linux arm64 | GCC 13, Clang 18 | CI | all tests passed |
 | Linux arm64 | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
 | Linux x86 (i386) | GCC 13 | CI | all tests passed in the emulator QEMU |
@@ -15,6 +16,7 @@ platform counts as tested only if the tests ran on it.
 | Linux ARM (armhf) | Clang 18 | manual | all tests passed in the emulator QEMU (`b615f67`, 2027-01-01) |
 | Linux riscv64, ppc64le | GCC 13 | CI | all tests passed in the emulator QEMU |
 | Linux riscv64, ppc64le | GCC 14 | manual | all tests passed in the emulator QEMU (`73090ab`, 2027-01-01) |
+| Linux ppc64le | Clang 18 | manual | all tests passed in the emulator QEMU (`cb22014` with the new test for this target, 2027-01-02) |
 | Android x86-64 | Clang 21 (NDK 30) | CI | all tests passed in the emulator of the Android SDK |
 | Android x86-64 | Clang 19 (NDK r28c) | manual | all tests passed with the C library and linker of Android on a Linux kernel (`73090ab`, 2027-01-01) |
 | Android arm64 | Clang 19 (NDK r28c) | manual | built, tests not run (`73090ab`, 2027-01-01) |
